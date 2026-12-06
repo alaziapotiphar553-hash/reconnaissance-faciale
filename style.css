@@ -1,0 +1,410 @@
+:root {
+    --background: #11151d;
+    --panel: #1b212b;
+    --panel-light: #242c38;
+    --text: #f7f9fc;
+    --muted: #adb7c8;
+    --primary: #4b8df8;
+    --primary-hover: #72a5fa;
+    --success: #36d399;
+    --danger: #ff5d73;
+    --border: #344052;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    color: var(--text);
+    background:
+        radial-gradient(circle at top, rgba(75, 141, 248, 0.13), transparent 32rem),
+        var(--background);
+}
+
+.app {
+    width: min(960px, calc(100% - 28px));
+    margin: 0 auto;
+    padding: 28px 0 calc(28px + env(safe-area-inset-bottom));
+}
+
+header {
+    margin-bottom: 16px;
+}
+
+h1 {
+    margin: 0 0 6px;
+    font-size: clamp(1.5rem, 5vw, 2.35rem);
+}
+
+.status {
+    min-height: 24px;
+    margin: 0;
+    color: var(--muted);
+}
+
+.status.success { color: var(--success); }
+.status.error { color: var(--danger); }
+.status.loading { color: #f6bd60; }
+
+.camera-panel {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(27, 33, 43, 0.96);
+}
+
+.video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #05070a;
+}
+
+video,
+canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+video {
+    object-fit: contain;
+}
+
+canvas {
+    pointer-events: none;
+}
+
+.camera-result {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    max-width: calc(100% - 36px);
+    transform: translateX(-50%);
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: rgba(5, 7, 10, 0.86);
+    font-weight: 700;
+    text-align: center;
+}
+
+.camera-result.known {
+    border-color: var(--success);
+    color: var(--success);
+}
+
+.camera-result.unknown {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.action-dialog {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    padding:
+        max(20px, env(safe-area-inset-top))
+        max(20px, env(safe-area-inset-right))
+        max(20px, env(safe-area-inset-bottom))
+        max(20px, env(safe-area-inset-left));
+    overflow-y: auto;
+    background: rgba(5, 7, 10, 0.78);
+    backdrop-filter: blur(10px);
+}
+
+.action-dialog.closed {
+    display: none;
+}
+
+.action-dialog-content {
+    width: min(620px, 100%);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    background: var(--panel);
+}
+
+.dialog-eyebrow {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.action-dialog h2 {
+    margin: 0 0 18px;
+    font-size: clamp(1.35rem, 5vw, 2rem);
+}
+
+.action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.action-card {
+    min-height: 180px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    border: 1px solid var(--border);
+    padding: 18px;
+    background: var(--panel-light);
+    color: var(--text);
+    text-align: left;
+}
+
+.action-card:hover {
+    border-color: var(--primary);
+    background: #293449;
+}
+
+.action-card strong {
+    font-size: 1.05rem;
+}
+
+.action-card > span:last-child {
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+.action-icon {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 8px;
+    border: 1px solid var(--primary);
+    border-radius: 50%;
+    color: var(--primary);
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+button,
+input {
+    min-height: 48px;
+    border-radius: 6px;
+    font: inherit;
+}
+
+button {
+    border: 0;
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: wait;
+    opacity: 0.55;
+}
+
+.mode-button {
+    background: var(--panel-light);
+    color: var(--text);
+}
+
+.mode-button.active {
+    background: var(--primary);
+}
+
+.controls {
+    padding: 16px;
+}
+
+.control-block {
+    display: grid;
+    gap: 10px;
+}
+
+.hidden,
+.control-block.hidden {
+    display: none;
+}
+
+label {
+    font-weight: 700;
+}
+
+input {
+    width: 100%;
+    border: 1px solid var(--border);
+    padding: 0 14px;
+    background: #11161e;
+    color: var(--text);
+    outline: none;
+}
+
+input:focus {
+    border-color: var(--primary);
+}
+
+.auto-help {
+    margin: 2px 0 0;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+.login-dialog {
+    z-index: 30;
+}
+
+.login-content {
+    width: min(430px, 100%);
+}
+
+.login-form {
+    display: grid;
+    gap: 10px;
+}
+
+.login-error {
+    min-height: 20px;
+    margin: 0;
+    color: var(--danger);
+    font-size: 0.92rem;
+}
+
+.secondary-button {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+}
+
+.primary-button {
+    width: 100%;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 800;
+}
+
+.primary-button:hover:not(:disabled),
+.mode-button:hover:not(.active) {
+    background: var(--primary-hover);
+}
+
+footer {
+    padding: 14px 0;
+    color: var(--muted);
+    text-align: center;
+}
+
+footer p {
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    header {
+        margin-bottom: 10px;
+    }
+
+    .action-dialog-content {
+        padding: 16px;
+        max-height: calc(100dvh - 32px);
+        overflow-y: auto;
+    }
+
+    .action-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .action-card {
+        min-height: 130px;
+    }
+
+    .app {
+        width: calc(100% - 16px);
+        padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .video-wrap {
+        max-height: 70dvh;
+    }
+
+    .mode-switch {
+        gap: 6px;
+        padding: 8px;
+    }
+
+    .controls {
+        padding: 12px;
+    }
+
+    button,
+    input {
+        min-height: 44px;
+    }
+
+    .camera-result {
+        bottom: 10px;
+        max-width: calc(100% - 20px);
+        padding: 8px 10px;
+        font-size: 0.9rem;
+    }
+}
+
+@media (max-width: 380px) {
+    h1 {
+        font-size: 1.35rem;
+    }
+
+    .action-dialog {
+        padding: 8px;
+    }
+
+    .action-dialog-content {
+        max-height: calc(100dvh - 16px);
+        padding: 12px;
+    }
+
+    .action-card {
+        min-height: 112px;
+        padding: 12px;
+    }
+
+    .action-icon {
+        width: 38px;
+        height: 38px;
+        margin-bottom: 2px;
+    }
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+    .app {
+        width: min(920px, calc(100% - 16px));
+    }
+
+    .video-wrap {
+        aspect-ratio: 16 / 9;
+        max-height: 60vh;
+    }
+
+    .action-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .action-card {
+        min-height: 120px;
+    }
+}

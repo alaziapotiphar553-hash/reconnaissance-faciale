@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reconnaissance faciale</title>
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Face API : détection et reconnaissance des visages -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+    <!-- Firebase compatibilité avec JavaScript natif (sans Node.js) -->
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+
+    <!-- Notre application -->
+    <script defer src="app.js"></script>
+</head>
+<body>
+    <main class="app">
+        <header>
+            <h1>Reconnaissance faciale</h1>
+            <p id="status" class="status loading">Chargement des modèles...</p>
+        </header>
+
+        <section id="actionDialog" class="action-dialog" aria-labelledby="actionTitle">
+            <div class="action-dialog-content">
+                <p class="dialog-eyebrow">Que souhaitez-vous faire ?</p>
+                <h2 id="actionTitle">Choisissez une action</h2>
+                <div class="action-grid">
+                    <button id="chooseRegister" class="action-card" type="button">
+                        <span class="action-icon" aria-hidden="true">+</span>
+                        <strong>Enregistrer une personne</strong>
+                        <span>Ajouter une nouvelle personne à la liste.</span>
+                    </button>
+                    <button id="chooseIdentify" class="action-card" type="button">
+                        <span class="action-icon" aria-hidden="true">◎</span>
+                        <strong>Identifier une personne</strong>
+                        <span>Scanner le visage avec la caméra.</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="loginDialog" class="action-dialog login-dialog closed" aria-labelledby="loginTitle">
+            <div class="action-dialog-content login-content">
+                <p class="dialog-eyebrow">Accès administrateur</p>
+                <h2 id="loginTitle">Connexion requise</h2>
+                <form id="adminLoginForm" class="login-form">
+                    <label for="adminEmail">Adresse e-mail</label>
+                    <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@gmail.com" required>
+
+                    <label for="adminPassword">Mot de passe</label>
+                    <input id="adminPassword" type="password" autocomplete="current-password" required>
+
+                    <p id="loginError" class="login-error" aria-live="polite"></p>
+
+                    <button id="loginButton" class="primary-button" type="submit">
+                        Se connecter
+                    </button>
+                    <button id="cancelLogin" class="secondary-button" type="button">
+                        Retour
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <section class="camera-panel">
+            <div class="video-wrap">
+                <video id="video" autoplay muted playsinline></video>
+                <canvas id="overlay"></canvas>
+                <div id="cameraResult" class="camera-result" aria-live="polite">
+                    En attente
+                </div>
+            </div>
+
+            <div id="modeSwitch" class="mode-switch hidden" role="group" aria-label="Mode de fonctionnement">
+                <button id="registerMode" class="mode-button active" type="button">
+                    Enregistrer
+                </button>
+                <button id="identifyMode" class="mode-button" type="button">
+                    Identifier
+                </button>
+            </div>
+
+            <div class="controls">
+                <div id="registerControls" class="control-block hidden">
+                    <label for="personName">Nom de la personne</label>
+                    <input id="personName" type="text" maxlength="50" placeholder="Exemple : Alice">
+                    <p class="auto-help">Entrez le nom. Le système analysera automatiquement votre visage pendant quelques secondes.</p>
+                    <button id="savePerson" class="primary-button" type="button">
+                        Relancer la capture automatique
+                    </button>
+                    <button id="backToMain" class="secondary-button" type="button">
+                        Retour à la page principale
+                    </button>
+                </div>
+
+                <div id="identifyControls" class="control-block hidden">
+                    <p>La caméra identifie automatiquement les visages détectés.</p>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <p>Données enregistrées dans Firebase Firestore</p>
+        </footer>
+    </main>
+</body>
+</html>
