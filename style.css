@@ -52,6 +52,7 @@ h1 {
 .status.success { color: var(--success); }
 .status.error { color: var(--danger); }
 .status.loading { color: #f6bd60; }
+.status.warning { color: #f6bd60; }
 
 .camera-panel {
     overflow: hidden;
@@ -66,6 +67,76 @@ h1 {
     aspect-ratio: 4 / 3;
     overflow: hidden;
     background: #05070a;
+}
+
+.video-wrap.scanning::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 42px;
+    border-bottom: 2px solid rgba(91, 255, 190, 0.95);
+    background: linear-gradient(to bottom, transparent, rgba(54, 211, 153, 0.08) 68%, rgba(54, 211, 153, 0.28));
+    box-shadow: 0 2px 18px rgba(54, 211, 153, 0.58);
+    pointer-events: none;
+    animation: scan-sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+@keyframes scan-sweep {
+    from { top: 0; }
+    to { top: calc(100% - 42px); }
+}
+
+.scan-badge {
+    position: absolute;
+    z-index: 3;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    border: 1px solid rgba(91, 255, 190, 0.42);
+    border-radius: 4px;
+    background: rgba(5, 15, 11, 0.82);
+    color: #d7ffec;
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.video-wrap.scanning .scan-badge {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.scan-badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5bffbe;
+    box-shadow: 0 0 10px rgba(91, 255, 190, 0.9);
+    animation: scan-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes scan-pulse {
+    from { opacity: 0.45; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .video-wrap.scanning::after {
+        animation-duration: 3s;
+    }
+
+    .scan-badge-dot {
+        animation: none;
+    }
 }
 
 video,
@@ -106,6 +177,11 @@ canvas {
 .camera-result.unknown {
     border-color: var(--danger);
     color: var(--danger);
+}
+
+.camera-result.duplicate {
+    border-color: #f6bd60;
+    color: #f6bd60;
 }
 
 .action-dialog {
@@ -292,43 +368,6 @@ input:focus {
     line-height: 1.45;
 }
 
-.capture-steps {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: capture-step;
-}
-
-.capture-steps li {
-    min-height: 70px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 10px 8px 8px 38px;
-    color: var(--muted);
-    font-size: 0.82rem;
-    line-height: 1.35;
-    counter-increment: capture-step;
-    position: relative;
-}
-
-.capture-steps li::before {
-    content: counter(capture-step);
-    position: absolute;
-    left: 8px;
-    top: 10px;
-    width: 22px;
-    height: 22px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--panel-light);
-    color: var(--text);
-    font-weight: 800;
-}
-
 .capture-progress {
     display: grid;
     gap: 7px;
@@ -363,6 +402,27 @@ input:focus {
     border-radius: 4px;
     background: var(--success);
     transition: width 180ms ease;
+}
+
+.capture-progress-track.saving div {
+    background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.42) 50%, transparent 70%);
+    background-size: 32px 100%;
+    animation: save-progress-sheen 850ms linear infinite;
+}
+
+.capture-progress-track.failed div {
+    background: var(--danger);
+    animation: none;
+}
+
+@keyframes save-progress-sheen {
+    to { background-position: 32px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .capture-progress-track.saving div {
+        animation-duration: 2s;
+    }
 }
 
 .login-dialog {
@@ -733,10 +793,6 @@ footer p {
 
     .controls {
         padding: 12px;
-    }
-
-    .capture-steps {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     button,

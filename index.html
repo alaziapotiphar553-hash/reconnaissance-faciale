@@ -75,6 +75,10 @@
             <div class="video-wrap hidden">
                 <video id="video" autoplay muted playsinline></video>
                 <canvas id="overlay"></canvas>
+                <div class="scan-badge" aria-hidden="true">
+                    <span class="scan-badge-dot"></span>
+                    <span>ANALYSE EN COURS</span>
+                </div>
                 <div id="cameraResult" class="camera-result" aria-live="polite">
                     En attente
                 </div>
@@ -111,20 +115,18 @@
                     </form>
 
                     <div id="photoRegistration" class="photo-registration hidden">
-                    <p class="auto-help">Le système vous guidera avec cinq positions différentes :</p>
-                    <ol class="capture-steps">
-                        <li>Face devant la caméra</li>
-                        <li>Tournez légèrement à gauche</li>
-                        <li>Tournez légèrement à droite</li>
-                        <li>Levez légèrement le visage</li>
-                        <li>Inclinez légèrement le visage vers le bas</li>
-                    </ol>
+                    <p class="auto-help">Placez un seul visage, bien éclairé et net, face à la caméra.</p>
                     <div class="capture-progress" aria-label="Progression de l’enregistrement">
-                        <span id="captureProgressText">Position 0 sur 5</span>
-                        <div class="capture-progress-track"><div id="captureProgressBar"></div></div>
+                        <span id="captureProgressText">Recherche d’un visage net</span>
+                        <div class="capture-progress-track" role="progressbar" aria-label="Progression de la capture et de l’enregistrement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Recherche d’un visage net">
+                            <div id="captureProgressBar"></div>
+                        </div>
                     </div>
-                    <button id="savePerson" class="primary-button" type="button">
-                        Relancer la capture automatique
+                    <button id="savePerson" class="primary-button" type="button" disabled>
+                        Recherche d’une image nette...
+                    </button>
+                    <button id="retakePhoto" class="secondary-button hidden" type="button">
+                        Reprendre l’image
                     </button>
                     <button id="backToMain" class="secondary-button" type="button">
                         Retour à la page principale
