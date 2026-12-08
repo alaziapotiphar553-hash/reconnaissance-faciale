@@ -56,6 +56,9 @@ const POSITIONS_CAPTURE = [
 const NOMBRE_CAPTURES_PAR_POSITION = 6;
 const NOMBRE_CAPTURES = POSITIONS_CAPTURE.length * NOMBRE_CAPTURES_PAR_POSITION;
 
+// À changer : code PIN Admin
+const ADMIN_PIN = "2026"; // À changer
+
 const video = document.getElementById("video");
 const canvas = document.getElementById("overlay");
 const statusElement = document.getElementById("status");
@@ -102,8 +105,97 @@ const captureProgressText = document.getElementById("captureProgressText");
 const captureProgressBar = document.getElementById("captureProgressBar");
 const identityCard = document.getElementById("identityCard");
 const identityProfiles = document.getElementById("identityProfiles");
+
 const closeIdentityCard = document.getElementById("closeIdentityCard");
+// Admin/User mode elements
+const adminModeBtn = document.getElementById("adminModeBtn");
+const adminPinModal = document.getElementById("adminPinModal");
+const adminPinInput = document.getElementById("adminPinInput");
+const adminPinSubmit = document.getElementById("adminPinSubmit");
+const adminPinCancel = document.getElementById("adminPinCancel");
+const adminPinError = document.getElementById("adminPinError");
+const adminModeBanner = document.getElementById("adminModeBanner");
+
+let adminModeActive = false;
 let adminConnecte = false;
+// --- ADMIN/USER MODE LOGIC ---
+function setAdminMode(active) {
+    adminModeActive = !!active;
+    if (adminModeActive) {
+        // Affiche la carte "Enregistrer une personne"
+        if (chooseRegister) chooseRegister.style.display = "";
+        if (adminModeBanner) adminModeBanner.style.display = "block";
+        sessionStorage.setItem("adminMode", "1");
+    } else {
+        // Cache la carte "Enregistrer une personne"
+        if (chooseRegister) chooseRegister.style.display = "none";
+        if (adminModeBanner) adminModeBanner.style.display = "none";
+        sessionStorage.removeItem("adminMode");
+    }
+}
+
+function showAdminPinModal() {
+    if (adminPinModal) {
+        adminPinModal.style.display = "flex";
+        adminPinInput.value = "";
+        adminPinError.textContent = "";
+        setTimeout(() => { adminPinInput.focus(); }, 100);
+    }
+}
+
+function hideAdminPinModal() {
+    if (adminPinModal) adminPinModal.style.display = "none";
+}
+
+function handleAdminPinSubmit() {
+    const pin = adminPinInput.value.trim();
+    if (pin === ADMIN_PIN) {
+        setAdminMode(true);
+        hideAdminPinModal();
+    } else {
+        adminPinError.textContent = "Code incorrect";
+        adminPinInput.value = "";
+        adminPinInput.focus();
+    }
+}
+
+// Initialisation du mode selon sessionStorage
+window.addEventListener("DOMContentLoaded", () => {
+    // Par défaut : mode USER (admin caché)
+    if (sessionStorage.getItem("adminMode") === "1") {
+        setAdminMode(true);
+    } else {
+        setAdminMode(false);
+    }
+
+    // Bouton/lien admin
+    if (adminModeBtn) {
+        adminModeBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            showAdminPinModal();
+        });
+    }
+    if (adminPinCancel) {
+        adminPinCancel.addEventListener("click", (e) => {
+            e.preventDefault();
+            hideAdminPinModal();
+        });
+    }
+    if (adminPinSubmit) {
+        adminPinSubmit.addEventListener("click", (e) => {
+            e.preventDefault();
+            handleAdminPinSubmit();
+        });
+    }
+    if (adminPinInput) {
+        adminPinInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                handleAdminPinSubmit();
+            }
+        });
+    }
+});
 
 function afficherStatut(message, type = "") {
     statusElement.textContent = message;
