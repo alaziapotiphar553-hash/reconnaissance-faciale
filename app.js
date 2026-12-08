@@ -36,7 +36,7 @@ let numeroImageAnalyse = 0;
 let cameraActuelle = "user";
 let cameraStream = null;
 let changementCameraEnCours = false;
-let intervalleAnalyse = null;
+let animationAnalyse = null;
 let positionCaptureActuelle = 0;
 let portraitNumerique = null;
 let identificationAnnoncee = "";
@@ -331,11 +331,19 @@ async function changerCamera(facingMode) {
 async function ouvrirCamera() {
     video.closest(".video-wrap").classList.remove("hidden");
     cameraSwitch.classList.remove("hidden");
-    return cameraPrete || demarrerCamera(cameraActuelle);
+    if (cameraPrete) {
+        lancerAnalyseContinue();
+        return true;
+    }
+    return demarrerCamera(cameraActuelle);
 }
 function fermerCamera() {
     video.closest(".video-wrap").classList.add("hidden");
     cameraSwitch.classList.add("hidden");
+    if (animationAnalyse !== null) {
+        cancelAnimationFrame(animationAnalyse);
+        animationAnalyse = null;
+    }
     if (cameraStream) {
         cameraStream.getTracks().forEach((track) => track.stop());
         cameraStream = null;
@@ -853,8 +861,16 @@ async function analyserImage() {
     } catch (error) { console.error(error); } finally { analyseEnCours = false; }
 }
 function lancerAnalyseContinue() {
-    if (intervalleAnalyse) return;
-    intervalleAnalyse = setInterval(analyserImage, 250);
+    if (animationAnalyse !== null || !cameraPrete || !modelesPrets) return;
+    const analyserImageSuivante = async () => {
+        animationAnalyse = null;
+        if (!cameraPrete || !modelesPrets) return;
+        await analyserImage();
+        if (cameraPrete && modelesPrets) {
+            animationAnalyse = requestAnimationFrame(analyserImageSuivante);
+        }
+    };
+    animationAnalyse = requestAnimationFrame(analyserImageSuivante);
 }
 function demanderConnexionAdmin() {
     actionDialog.classList.add("closed");
