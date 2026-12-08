@@ -174,21 +174,21 @@
 
         <footer>
             <p>Données enregistrées dans Firebase Firestore</p>
-            <div id="adminModeBanner" style="display:none; background:#ffeeba; color:#856404; padding:4px 10px; border-radius:4px; margin:8px 0; font-size:0.95em; text-align:center;">Mode Admin activé</div>
-            <div style="text-align:right; margin-top:8px;">
-                <button id="adminModeBtn" title="Activer le mode Admin" style="background:none; border:none; color:#888; font-size:1.2em; cursor:pointer; opacity:0.7;">🔒 <span style="font-size:0.8em;">Mode Admin</span></button>
+            <div id="adminModeBanner" class="admin-mode-banner">Mode Admin activé</div>
+            <div class="admin-mode-controls">
+                <button id="adminModeBtn" class="admin-mode-button" type="button" title="Activer le mode Admin">🔒 <span>Mode Admin</span></button>
             </div>
         </footer>
 
         <!-- Modale PIN Admin -->
-        <div id="adminPinModal" style="display:none; position:fixed; left:0; top:0; width:100vw; height:100vh; background:rgba(0,0,0,0.25); z-index:9999; align-items:center; justify-content:center;">
-            <div style="background:#fff; padding:24px 18px 18px 18px; border-radius:8px; box-shadow:0 2px 16px #0002; min-width:260px; max-width:90vw;">
-                <h3 style="margin-top:0; font-size:1.1em;">Entrer le code PIN Admin</h3>
-                <input id="adminPinInput" type="password" maxlength="8" style="width:100%; font-size:1.1em; padding:6px; margin-bottom:10px;" autocomplete="off" autofocus>
-                <div id="adminPinError" style="color:#c00; font-size:0.95em; min-height:1.5em;"></div>
-                <div style="text-align:right;">
-                    <button id="adminPinCancel" style="margin-right:8px;">Annuler</button>
-                    <button id="adminPinSubmit" style="background:#007bff; color:#fff; border:none; padding:6px 14px; border-radius:4px;">Valider</button>
+        <div id="adminPinModal" class="admin-pin-modal" role="dialog" aria-modal="true" aria-labelledby="adminPinTitle">
+            <div class="admin-pin-dialog">
+                <h3 id="adminPinTitle">Entrer le code PIN Admin</h3>
+                <input id="adminPinInput" type="password" maxlength="8" autocomplete="off" aria-label="Code PIN Admin">
+                <div id="adminPinError" class="admin-pin-error" aria-live="polite"></div>
+                <div class="admin-pin-actions">
+                    <button id="adminPinCancel" class="secondary-button" type="button">Annuler</button>
+                    <button id="adminPinSubmit" class="primary-button" type="button">Valider</button>
                 </div>
             </div>
         </div>

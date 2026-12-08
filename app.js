@@ -704,25 +704,44 @@ function choisirCorrespondance(descripteur) {
     const similariteEstimee = Math.round(Math.max(0, Math.min(99, (1 - meilleur.distance / RECONNAISSANCE_MIN) * 99)));
     return { personne: meilleur.personne, nom: meilleur.personne.nom, similariteEstimee };
 }
-function jouerAlerteCybersecurite() {
+function activerAudioDepuisInteraction() {
     try {
-        contexteAudio = contexteAudio || new (window.AudioContext || window.webkitAudioContext)();
-        const now = contexteAudio.currentTime;
-        [0, 0.18, 0.36].forEach((debut) => {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        contexteAudio = contexteAudio || new AudioContext();
+        if (contexteAudio.state === "suspended") {
+            contexteAudio.resume().catch((error) => console.warn("Audio indisponible", error));
+        }
+    } catch (error) {
+        console.warn("Audio indisponible", error);
+    }
+}
+function jouerSonIdentification() {
+    try {
+        if (!contexteAudio) return;
+        const jouerNotes = () => {
+            const maintenant = contexteAudio.currentTime;
+            [{ debut: 0, frequence: 740 }, { debut: 0.14, frequence: 988 }].forEach(({ debut, frequence }) => {
             const oscillateur = contexteAudio.createOscillator();
             const gain = contexteAudio.createGain();
             oscillateur.type = "sine";
-            oscillateur.frequency.setValueAtTime(980, now + debut);
-            gain.gain.setValueAtTime(0.0001, now + debut);
-            gain.gain.exponentialRampToValueAtTime(0.28, now + debut + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + debut + 0.12);
+            oscillateur.frequency.setValueAtTime(frequence, maintenant + debut);
+            gain.gain.setValueAtTime(0.0001, maintenant + debut);
+            gain.gain.exponentialRampToValueAtTime(0.12, maintenant + debut + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, maintenant + debut + 0.12);
             oscillateur.connect(gain);
             gain.connect(contexteAudio.destination);
-            oscillateur.start(now + debut);
-            oscillateur.stop(now + debut + 0.13);
-        });
+            oscillateur.start(maintenant + debut);
+            oscillateur.stop(maintenant + debut + 0.13);
+            });
+        };
+        if (contexteAudio.state === "suspended") {
+            contexteAudio.resume().then(jouerNotes).catch((error) => console.warn("Son d’identification indisponible", error));
+        } else {
+            jouerNotes();
+        }
     } catch (error) {
-        console.warn("Alerte sonore indisponible", error);
+        console.warn("Son d’identification indisponible", error);
     }
 }
 function afficherFichesIdentite(correspondances) {
@@ -741,7 +760,7 @@ function afficherFichesIdentite(correspondances) {
     if (identificationAnnoncee !== signature || maintenant - derniereAlerteIdentite > 5000) {
         identificationAnnoncee = signature;
         derniereAlerteIdentite = maintenant;
-        jouerAlerteCybersecurite();
+        jouerSonIdentification();
     }
 
     if (identityProfiles.dataset.signature !== signature) {
@@ -1002,9 +1021,15 @@ function changerMode(mode) {
     }
 }
 chooseRegister.addEventListener("click", () => changerMode("enregistrer"));
-chooseIdentify.addEventListener("click", () => changerMode("identifier"));
+chooseIdentify.addEventListener("click", () => {
+    activerAudioDepuisInteraction();
+    changerMode("identifier");
+});
 registerModeButton.addEventListener("click", () => { if (adminConnecte) changerMode("enregistrer"); else demanderConnexionAdmin(); });
-identifyModeButton.addEventListener("click", () => changerMode("identifier"));
+identifyModeButton.addEventListener("click", () => {
+    activerAudioDepuisInteraction();
+    changerMode("identifier");
+});
 frontCamera.addEventListener("click", () => changerCamera("user"));
 rearCamera.addEventListener("click", () => changerCamera("environment"));
 savePersonButton.addEventListener("click", relancerCaptureAutomatique);
