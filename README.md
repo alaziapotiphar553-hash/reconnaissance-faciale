@@ -9,14 +9,13 @@ Application web statique de reconnaissance faciale, sans Python, Node.js ni back
 3. Créez **Firestore Database** et choisissez son emplacement.
 4. Dans **Authentication > Sign-in method**, activez **E-mail/Mot de passe**.
 5. Dans **Authentication > Users**, ajoutez l’utilisateur administrateur `admin@gmail.com` avec le mot de passe que vous souhaitez utiliser.
-6. Dans **Storage**, créez le bucket. Firebase peut demander d’activer la facturation selon le projet et la région.
-7. Dans les paramètres du projet, ouvrez **Vos applications**, ajoutez une application Web (`</>`) et copiez `firebaseConfig`.
+6. Dans les paramètres du projet, ouvrez **Vos applications**, ajoutez une application Web (`</>`) et copiez `firebaseConfig`.
 
 ## 2. Ajouter Firebase au projet
 
-Dans [app.js](app.js), remplacez l’objet `firebaseConfig` provisoire par celui obtenu dans Firebase. Vérifiez particulièrement que `storageBucket` correspond exactement au bucket indiqué dans la console Firebase.
+Dans [app.js](app.js), vérifiez que les paramètres `firebaseConfig` correspondent à votre projet Firebase.
 
-L’application utilise Firebase Authentication pour la connexion admin, Firestore pour les descripteurs et Storage pour les photos JPEG. Les règles ci-dessous autorisent la lecture des descripteurs au navigateur afin que l’identification fonctionne, mais limitent les écritures et les photos au compte admin.
+L’application utilise Firebase Authentication pour la connexion admin et Firestore pour les profils, les descripteurs et les portraits numériques. Les règles ci-dessous autorisent la lecture des profils pour que l’identification fonctionne, mais limitent les écritures au compte admin.
 
 Dans **Firestore Database > Règles**, publiez :
 
@@ -33,21 +32,7 @@ service cloud.firestore {
 }
 ```
 
-Dans **Storage > Règles**, publiez :
-
-```txt
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /portraits/{fileName} {
-      allow read, write: if request.auth != null
-        && request.auth.token.email == 'admin@gmail.com';
-    }
-  }
-}
-```
-
-Important : pour permettre l’identification sans connexion, la lecture des descripteurs Firestore est publique. Les descripteurs sont des données biométriques sensibles. Ne publiez pas de vraies données personnelles avec cette configuration sans avoir évalué les obligations de consentement et de protection des données. Pour fermer aussi la lecture, il faut exiger une connexion pour tous les utilisateurs ou déplacer la comparaison dans un backend sécurisé.
+Important : pour permettre l’identification sans connexion, la lecture des profils, des descripteurs biométriques et des portraits numériques Firestore est publique. Ces données sont sensibles. Ne publiez pas de vraies données personnelles avec cette configuration sans avoir évalué les obligations de consentement et de protection des données. Pour fermer aussi la lecture, il faut exiger une connexion pour tous les utilisateurs ou déplacer la comparaison dans un backend sécurisé.
 
 ## 3. Autoriser l’application web
 
@@ -85,7 +70,7 @@ Le mot de passe n’est pas inscrit dans le code. Les règles Firebase vérifien
 
 1. Autorisez la caméra dans le navigateur.
 2. Choisissez **Enregistrer**, puis connectez-vous comme administrateur.
-3. Tapez un nom et placez une seule personne devant la caméra. Après plusieurs captures, l’application enregistre automatiquement la photo dans Storage et le descripteur dans Firestore.
+3. Tapez les informations demandées et placez une seule personne devant la caméra. Après les captures, le portrait en niveaux de gris et les descripteurs sont enregistrés sous forme de nombres dans Firestore.
 4. Passez en **Identifier** pour lancer le scan continu.
 
 Les données restent dans la collection Firestore `personnes`, même après actualisation de la page.
@@ -95,12 +80,12 @@ Les données restent dans la collection Firestore `personnes`, même après actu
 Chaque document de la collection `personnes` contient :
 
 - `nom` : nom de la personne
-- `descripteur` : tableau contenant les 128 nombres du visage
-- `photoPath` : chemin privé de la photo dans Firebase Storage
-- `photoContentType` : type de la photo (`image/jpeg`)
+- `descripteur` et `descripteurs` : valeurs numériques du visage utilisées pour la comparaison
+- `portraitNumerique` : 19 200 valeurs de pixels en niveaux de gris (160 × 120)
+- `portraitLargeur` et `portraitHauteur` : dimensions du portrait numérique
 - `dateEnregistrement` : date Firebase enregistrée automatiquement
 
-Les photos sont déposées dans `portraits/{id-du-document}.jpg`. L’application ne stocke pas la photo en base64 dans Firestore, dont la taille maximale par document est limitée.
+Le portrait est affiché en reconstruisant une petite image à partir des nombres enregistrés dans Firestore. Les descripteurs sont stockés dans un tableau numérique aplati pour respecter le format Firestore.
 
 ## Test rapide en local
 

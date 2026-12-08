@@ -13,7 +13,6 @@
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 
     <!-- Notre application -->
     <script defer src="app.js"></script>
@@ -68,7 +67,7 @@
         </section>
 
         <section class="camera-panel">
-            <div class="video-wrap">
+            <div class="video-wrap hidden">
                 <video id="video" autoplay muted playsinline></video>
                 <canvas id="overlay"></canvas>
                 <div id="cameraResult" class="camera-result" aria-live="polite">
@@ -86,23 +85,92 @@
             </div>
 
             <div class="controls">
+                <div id="cameraSwitch" class="camera-switch hidden" role="group" aria-label="Caméra utilisée">
+                    <button id="frontCamera" class="camera-button active" type="button">Caméra avant</button>
+                    <button id="rearCamera" class="camera-button" type="button">Caméra arrière</button>
+                </div>
+
                 <div id="registerControls" class="control-block hidden">
-                    <label for="personName">Nom de la personne</label>
-                    <input id="personName" type="text" maxlength="50" placeholder="Exemple : Alice">
-                    <p class="auto-help">Entrez le nom. Le système analysera automatiquement votre visage pendant quelques secondes.</p>
+                    <form id="personInfoForm" class="person-info-form">
+                        <label for="personName">Nom et prénom</label>
+                        <input id="personName" type="text" maxlength="80" placeholder="Exemple : Alice Dupont" required>
+
+                        <label for="personLocation">Lieu</label>
+                        <input id="personLocation" type="text" maxlength="80" placeholder="Ville, établissement ou adresse" required>
+
+                        <label for="personFunction">Fonction</label>
+                        <input id="personFunction" type="text" maxlength="80" placeholder="Exemple : Étudiant, enseignant" required>
+
+                        <label for="personField">Filière</label>
+                        <input id="personField" type="text" maxlength="80" placeholder="Exemple : Informatique" required>
+
+                        <label for="personLevel">Niveau d’étude</label>
+                        <input id="personLevel" type="text" maxlength="80" placeholder="Exemple : Licence 3" required>
+
+                        <button id="continueToPhoto" class="primary-button" type="submit">Capturer l’image</button>
+                    </form>
+
+                    <div id="photoRegistration" class="photo-registration hidden">
+                    <p class="auto-help">Le système vous guidera avec cinq positions différentes :</p>
+                    <ol class="capture-steps">
+                        <li>Face devant la caméra</li>
+                        <li>Tournez légèrement à gauche</li>
+                        <li>Tournez légèrement à droite</li>
+                        <li>Levez légèrement le visage</li>
+                        <li>Inclinez légèrement le visage vers le bas</li>
+                    </ol>
+                    <div class="capture-progress" aria-label="Progression de l’enregistrement">
+                        <span id="captureProgressText">Position 0 sur 5</span>
+                        <div class="capture-progress-track"><div id="captureProgressBar"></div></div>
+                    </div>
                     <button id="savePerson" class="primary-button" type="button">
                         Relancer la capture automatique
                     </button>
                     <button id="backToMain" class="secondary-button" type="button">
                         Retour à la page principale
                     </button>
+                    </div>
+                    <button id="openPersonManager" class="secondary-button admin-manager-button" type="button">
+                        Rechercher, modifier ou supprimer une personne
+                    </button>
+                </div>
+
+                <div id="personManager" class="control-block person-manager hidden">
+                    <div class="manager-header">
+                        <h2>Gestion des personnes</h2>
+                        <button id="closePersonManager" class="secondary-button" type="button">Fermer</button>
+                    </div>
+                    <label for="personSearch">Rechercher</label>
+                    <input id="personSearch" type="search" placeholder="Nom, lieu, fonction, filière ou niveau">
+                    <div id="personSearchResults" class="person-search-results" aria-live="polite"></div>
+
+                    <form id="editPersonForm" class="person-info-form hidden">
+                        <h3>Modifier la personne</h3>
+                        <label for="editPersonName">Nom et prénom</label>
+                        <input id="editPersonName" type="text" maxlength="80" required>
+                        <label for="editPersonLocation">Lieu</label>
+                        <input id="editPersonLocation" type="text" maxlength="80" required>
+                        <label for="editPersonFunction">Fonction</label>
+                        <input id="editPersonFunction" type="text" maxlength="80" required>
+                        <label for="editPersonField">Filière</label>
+                        <input id="editPersonField" type="text" maxlength="80" required>
+                        <label for="editPersonLevel">Niveau d’étude</label>
+                        <input id="editPersonLevel" type="text" maxlength="80" required>
+                        <button class="primary-button" type="submit">Enregistrer les modifications</button>
+                        <button id="deletePerson" class="danger-button" type="button">Supprimer définitivement</button>
+                    </form>
                 </div>
 
                 <div id="identifyControls" class="control-block hidden">
-                    <p>La caméra identifie automatiquement les visages détectés.</p>
+                    <p>Choisissez la caméra utilisée pour l’identification.</p>
                 </div>
             </div>
         </section>
+
+        <aside id="identityCard" class="identity-card hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="Informations détaillées sur la personne identifiée">
+            <button id="closeIdentityCard" class="identity-close" type="button" aria-label="Fermer la fiche">×</button>
+            <div id="identityProfiles" class="identity-profiles"></div>
+        </aside>
 
         <footer>
             <p>Données enregistrées dans Firebase Firestore</p>

@@ -4,13 +4,16 @@ const firebaseConfig = {
   apiKey: "AIzaSyCRbG_EE19gu-dDk_qRzw8-mly1W7k3mck",
   authDomain: "face-278b9.firebaseapp.com",
   projectId: "face-278b9",
-  storageBucket: "face-278b9.firebasestorage.app",
   messagingSenderId: "414329656461",
   appId: "1:414329656461:web:6e0946bbc6d27cafb5bec4"
 };
 
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model";
-const RECONNAISSANCE_MIN = 0.60;
+const RECONNAISSANCE_MIN = 0.48;
+const CONFIANCE_DETECTION_MIN = 0.75;
+const ECART_NOUVEL_ECHANTILLON = 0.08;
+const DELAI_MIN_ENTRE_CAPTURES = 450;
+const NOMBRE_IMAGES_POSITION_STABLE = 3;
 const ADMIN_EMAIL = "admin@gmail.com";
 
 let db = null;
@@ -18,18 +21,64 @@ let auth = null;
 let personnes = [];
 let modeActuel = "aucun";
 let cameraPrete = false;
+let modelesPrets = false;
 let analyseEnCours = false;
 let descripteursCaptures = [];
 let enregistrementAutomatique = false;
 let enregistrementTermine = false;
 let captureTimer = null;
-const NOMBRE_CAPTURES = 8;
+let derniereCaptureEnregistree = 0;
+let dernierePositionDetectee = -1;
+let nombreImagesPositionStable = 0;
+let referencePositionVisage = null;
+let pistesIdentifications = [];
+let numeroImageAnalyse = 0;
+let cameraActuelle = "user";
+let cameraStream = null;
+let changementCameraEnCours = false;
+let intervalleAnalyse = null;
+let positionCaptureActuelle = 0;
+let portraitNumerique = null;
+let identificationAnnoncee = "";
+let derniereAlerteIdentite = 0;
+let identitesVerrouillees = new Map();
+let fichesIdentiteMasquees = false;
+let contexteAudio = null;
+let formulairePersonneValide = false;
+let personneSelectionnee = null;
+const POSITIONS_CAPTURE = [
+    { nom: "Face devant la caméra", commande: "Regardez droit devant vous" },
+    { nom: "Visage tourné à gauche", commande: "Tournez légèrement la tête à gauche" },
+    { nom: "Visage tourné à droite", commande: "Tournez légèrement la tête à droite" },
+    { nom: "Visage légèrement levé", commande: "Levez légèrement le menton" },
+    { nom: "Visage légèrement baissé", commande: "Inclinez légèrement le visage vers le bas" }
+];
+const NOMBRE_CAPTURES_PAR_POSITION = 6;
+const NOMBRE_CAPTURES = POSITIONS_CAPTURE.length * NOMBRE_CAPTURES_PAR_POSITION;
 
 const video = document.getElementById("video");
 const canvas = document.getElementById("overlay");
 const statusElement = document.getElementById("status");
 const cameraResult = document.getElementById("cameraResult");
 const personName = document.getElementById("personName");
+const personLocation = document.getElementById("personLocation");
+const personFunction = document.getElementById("personFunction");
+const personField = document.getElementById("personField");
+const personLevel = document.getElementById("personLevel");
+const personInfoForm = document.getElementById("personInfoForm");
+const photoRegistration = document.getElementById("photoRegistration");
+const openPersonManager = document.getElementById("openPersonManager");
+const closePersonManager = document.getElementById("closePersonManager");
+const personManager = document.getElementById("personManager");
+const personSearch = document.getElementById("personSearch");
+const personSearchResults = document.getElementById("personSearchResults");
+const editPersonForm = document.getElementById("editPersonForm");
+const editPersonName = document.getElementById("editPersonName");
+const editPersonLocation = document.getElementById("editPersonLocation");
+const editPersonFunction = document.getElementById("editPersonFunction");
+const editPersonField = document.getElementById("editPersonField");
+const editPersonLevel = document.getElementById("editPersonLevel");
+const deletePerson = document.getElementById("deletePerson");
 const savePersonButton = document.getElementById("savePerson");
 const registerModeButton = document.getElementById("registerMode");
 const identifyModeButton = document.getElementById("identifyMode");
@@ -46,6 +95,14 @@ const adminPassword = document.getElementById("adminPassword");
 const loginError = document.getElementById("loginError");
 const cancelLogin = document.getElementById("cancelLogin");
 const backToMain = document.getElementById("backToMain");
+const cameraSwitch = document.getElementById("cameraSwitch");
+const frontCamera = document.getElementById("frontCamera");
+const rearCamera = document.getElementById("rearCamera");
+const captureProgressText = document.getElementById("captureProgressText");
+const captureProgressBar = document.getElementById("captureProgressBar");
+const identityCard = document.getElementById("identityCard");
+const identityProfiles = document.getElementById("identityProfiles");
+const closeIdentityCard = document.getElementById("closeIdentityCard");
 let adminConnecte = false;
 
 function afficherStatut(message, type = "") {
@@ -56,25 +113,114 @@ function afficherResultat(message, type = "") {
     cameraResult.textContent = message;
     cameraResult.className = `camera-result ${type}`;
 }
+function afficherResultatsPersonnes(recherche = "") {
+    const terme = recherche.trim().toLowerCase();
+    const resultats = personnes.filter((personne) => {
+        const contenu = [personne.nom, personne.lieu, personne.fonction, personne.filiere, personne.niveauEtude]
+            .join(" ").toLowerCase();
+        return !terme || contenu.includes(terme);
+    });
+
+    personSearchResults.replaceChildren();
+    if (resultats.length === 0) {
+        const aucun = document.createElement("p");
+        aucun.className = "person-empty";
+        aucun.textContent = "Aucune personne trouvée.";
+        personSearchResults.appendChild(aucun);
+        return;
+    }
+
+    resultats.forEach((personne) => {
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.className = "person-result";
+        bouton.innerHTML = `<strong>${escapeHtml(personne.nom)}</strong><span>${escapeHtml([personne.lieu, personne.fonction, personne.filiere, personne.niveauEtude].filter(Boolean).join(" - "))}</span>`;
+        bouton.addEventListener("click", () => selectionnerPersonne(personne));
+        personSearchResults.appendChild(bouton);
+    });
+}
+function escapeHtml(texte) {
+    const conteneur = document.createElement("div");
+    conteneur.textContent = texte || "";
+    return conteneur.innerHTML;
+}
+function ouvrirGestionPersonnes() {
+    personManager.classList.remove("hidden");
+    registerControls.classList.add("hidden");
+    cameraSwitch.classList.add("hidden");
+    personSearch.value = "";
+    editPersonForm.classList.add("hidden");
+    personneSelectionnee = null;
+    afficherResultatsPersonnes();
+}
+function fermerGestionPersonnes() {
+    personManager.classList.add("hidden");
+    if (modeActuel === "enregistrer") {
+        registerControls.classList.remove("hidden");
+        cameraSwitch.classList.remove("hidden");
+    }
+}
+function selectionnerPersonne(personne) {
+    personneSelectionnee = personne;
+    editPersonName.value = personne.nom || "";
+    editPersonLocation.value = personne.lieu || "";
+    editPersonFunction.value = personne.fonction || "";
+    editPersonField.value = personne.filiere || "";
+    editPersonLevel.value = personne.niveauEtude || "";
+    editPersonForm.classList.remove("hidden");
+    editPersonName.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function reinitialiserInformationsPersonne() {
+    formulairePersonneValide = false;
+    portraitNumerique = null;
+    personInfoForm.reset();
+    personInfoForm.classList.remove("hidden");
+    photoRegistration.classList.add("hidden");
+}
+function mettreAJourProgressionCapture() {
+    if (!captureProgressText || !captureProgressBar) return;
+    const nombreCaptures = descripteursCaptures.length;
+    const pourcentage = enregistrementTermine ? 100 : Math.round((nombreCaptures / NOMBRE_CAPTURES) * 100);
+    const positionAffichee = enregistrementTermine ? 5 : positionCaptureActuelle + 1;
+    captureProgressText.textContent = `Position ${positionAffichee} sur 5 - ${nombreCaptures}/${NOMBRE_CAPTURES} prises`;
+    captureProgressBar.style.width = `${pourcentage}%`;
+}
 function firebaseEstConfigure() {
     return Boolean(firebaseConfig.apiKey) && !firebaseConfig.apiKey.startsWith("VOTRE_");
+}
+function estCompteAdministrateur(utilisateur = auth && auth.currentUser) {
+    return Boolean(utilisateur && utilisateur.email && utilisateur.email.toLowerCase() === ADMIN_EMAIL);
+}
+function administrateurAutorise() {
+    return Boolean(adminConnecte && estCompteAdministrateur());
 }
 async function initialiserFirebase() {
     if (!firebaseEstConfigure()) {
         afficherStatut("Ajoutez votre firebaseConfig dans app.js", "error");
         return false;
     }
+    if (typeof firebase === "undefined" || typeof firebase.auth !== "function") {
+        afficherStatut("Firebase Auth n’est pas chargé. Vérifiez votre connexion et les scripts Firebase dans index.html.", "error");
+        return false;
+    }
     try {
         if (!firebase.apps.length) {
             firebase.initializeApp(firebaseConfig);
         }
-        db = firebase.firestore();
         auth = firebase.auth();
-        auth.onAuthStateChanged((user) => {
-            adminConnecte = Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL);
+        await auth.signOut();
+        auth.onAuthStateChanged(async (user) => {
+            adminConnecte = estCompteAdministrateur(user);
+            if (adminConnecte) await chargerPersonnes();
         });
-        afficherStatut("Firebase connecté", "success");
-        await chargerPersonnes();
+        afficherStatut("Firebase Auth prêt", "success");
+        try {
+            db = firebase.firestore();
+            await chargerPersonnes();
+        } catch (error) {
+            console.error(error);
+            afficherStatut("Firebase Auth est prêt, mais Firestore n’est pas chargé : " + (error.code || error.message), "error");
+        }
         return true;
     } catch (error) {
         console.error(error);
@@ -86,10 +232,31 @@ async function chargerPersonnes() {
     if (!db) return;
     try {
         const snapshot = await db.collection("personnes").get();
-        personnes = snapshot.docs.map((document) => {
+        personnes = await Promise.all(snapshot.docs.map(async (document) => {
             const data = document.data();
-            return { id: document.id, nom: data.nom, descripteur: new Float32Array(data.descripteur) };
-        });
+            let descripteurs = [];
+            if (Array.isArray(data.descripteurs) && Array.isArray(data.descripteurs[0])) {
+                descripteurs = data.descripteurs.map((descripteur) => new Float32Array(descripteur));
+            } else if (Array.isArray(data.descripteurs)) {
+                for (let index = 0; index + 128 <= data.descripteurs.length; index += 128) {
+                    descripteurs.push(new Float32Array(data.descripteurs.slice(index, index + 128)));
+                }
+            } else if (Array.isArray(data.descripteur)) {
+                descripteurs = [new Float32Array(data.descripteur)];
+            }
+            return {
+                id: document.id,
+                nom: data.nomComplet || data.nom,
+                lieu: data.lieu || "",
+                fonction: data.fonction || "",
+                filiere: data.filiere || "",
+                niveauEtude: data.niveauEtude || "",
+                portraitNumerique: Array.isArray(data.portraitNumerique) ? data.portraitNumerique : null,
+                portraitLargeur: Number(data.portraitLargeur) || 160,
+                portraitHauteur: Number(data.portraitHauteur) || 120,
+                descripteurs
+            };
+        }));
         afficherStatut(`${personnes.length} personne(s) enregistrée(s)`, "success");
     } catch (error) {
         console.error(error);
@@ -108,13 +275,23 @@ async function chargerModeles() {
         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
     ]);
 }
-async function demarrerCamera() {
+async function demarrerCamera(facingMode = "user") {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         afficherStatut("Votre navigateur ne prend pas la caméra en charge", "error");
-        return;
+        return false;
     }
+    if (changementCameraEnCours) return false;
+    changementCameraEnCours = true;
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+        if (cameraStream) {
+            cameraStream.getTracks().forEach((track) => track.stop());
+            cameraStream = null;
+        }
+        cameraPrete = false;
+        const contraintes = { video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false };
+        const stream = await navigator.mediaDevices.getUserMedia(contraintes);
+        cameraStream = stream;
+        cameraActuelle = facingMode;
         video.srcObject = stream;
         await new Promise((resolve) => { video.onloadedmetadata = () => resolve(); });
         await video.play();
@@ -122,10 +299,48 @@ async function demarrerCamera() {
         afficherStatut("Caméra prête", "success");
         ajusterCanvas();
         lancerAnalyseContinue();
+        return true;
     } catch (error) {
         console.error(error);
-        afficherStatut("Accès caméra refusé. Utilisez HTTPS ou localhost.", "error");
+        afficherStatut("Impossible d’utiliser cette caméra. Essayez une autre caméra.", "error");
+        return false;
+    } finally {
+        changementCameraEnCours = false;
     }
+}
+async function changerCamera(facingMode) {
+    if (facingMode === cameraActuelle && cameraPrete) {
+        mettreAJourBoutonsCamera();
+        return;
+    }
+    afficherStatut("Changement de caméra...", "loading");
+    const changementReussi = await demarrerCamera(facingMode);
+    mettreAJourBoutonsCamera();
+    if (changementReussi) afficherStatut("Caméra prête", "success");
+}
+async function ouvrirCamera() {
+    video.closest(".video-wrap").classList.remove("hidden");
+    cameraSwitch.classList.remove("hidden");
+    if (!modelesPrets) {
+        afficherStatut("Chargement des modèles de reconnaissance...", "loading");
+        return false;
+    }
+    return cameraPrete || demarrerCamera(cameraActuelle);
+}
+function fermerCamera() {
+    video.closest(".video-wrap").classList.add("hidden");
+    cameraSwitch.classList.add("hidden");
+    if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+    }
+    video.srcObject = null;
+    cameraPrete = false;
+}
+function mettreAJourBoutonsCamera() {
+    if (!frontCamera || !rearCamera) return;
+    frontCamera.classList.toggle("active", cameraActuelle === "user");
+    rearCamera.classList.toggle("active", cameraActuelle === "environment");
 }
 function ajusterCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
@@ -137,20 +352,35 @@ function ajusterCanvas() {
     contexte.setTransform(1, 0, 0, 1, 0, 0);
 }
 function optionsDetection() {
-    return new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+    return new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: CONFIANCE_DETECTION_MIN });
 }
 function relancerCaptureAutomatique() {
     clearTimeout(captureTimer);
+    if (!administrateurAutorise()) {
+        demanderConnexionAdmin();
+        return;
+    }
+    if (!formulairePersonneValide) {
+        afficherStatut("Remplissez les informations de la personne", "error");
+        personInfoForm.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+    }
     if (!cameraPrete) { afficherStatut("La caméra n’est pas encore prête", "error"); return; }
     if (!firebaseEstConfigure() || !db) { afficherStatut("Configurez Firebase avant d’enregistrer", "error"); return; }
     const nom = personName.value.trim();
     if (nom.length < 2) { afficherStatut("Tapez au moins deux lettres pour démarrer", "error"); personName.focus(); return; }
     captureTimer = setTimeout(() => {
         descripteursCaptures = [];
+        positionCaptureActuelle = 0;
+        derniereCaptureEnregistree = 0;
+        dernierePositionDetectee = -1;
+        nombreImagesPositionStable = 0;
+        referencePositionVisage = null;
         enregistrementAutomatique = true;
         enregistrementTermine = false;
-        afficherStatut(`Capture automatique de ${nom}...`, "loading");
-        afficherResultat("Analyse du visage en cours", "");
+        afficherStatut(`Capture guidée de ${nom}...`, "loading");
+        afficherResultat(`1/5 - ${POSITIONS_CAPTURE[0].commande}`, "");
+        mettreAJourProgressionCapture();
     }, 500);
 }
 function dessinerCadreEnregistrement(detection, contexte) {
@@ -159,11 +389,129 @@ function dessinerCadreEnregistrement(detection, contexte) {
     contexte.lineWidth = 3;
     contexte.strokeRect(box.x, box.y, box.width, box.height);
 }
+function obtenirPositionDuVisage(detection) {
+    const points = detection.landmarks.positions;
+    const coinGauche = points[0];
+    const coinDroit = points[16];
+    const nez = points[30];
+    const oeilGauche = points[36];
+    const oeilDroit = points[45];
+    const largeurVisage = Math.max(1, coinDroit.x - coinGauche.x);
+    const centreVisageX = (coinGauche.x + coinDroit.x) / 2;
+    const centreVisageY = (oeilGauche.y + oeilDroit.y) / 2;
+    const positionHorizontale = (nez.x - centreVisageX) / largeurVisage;
+    const positionVerticale = (nez.y - centreVisageY) / largeurVisage;
+
+    if (!referencePositionVisage) {
+        referencePositionVisage = { horizontale: positionHorizontale, verticale: positionVerticale };
+        return 0;
+    }
+    const decalageHorizontal = positionHorizontale - referencePositionVisage.horizontale;
+    const decalageVertical = positionVerticale - referencePositionVisage.verticale;
+
+    if (decalageHorizontal < -0.075) return 1;
+    if (decalageHorizontal > 0.075) return 2;
+    if (decalageVertical < -0.035) return 3;
+    if (decalageVertical > 0.035) return 4;
+    return 0;
+}
+function capturerPortraitNumerique() {
+    const largeur = 160;
+    const hauteur = 120;
+    const miniature = document.createElement("canvas");
+    miniature.width = largeur;
+    miniature.height = hauteur;
+    const contexteMiniature = miniature.getContext("2d", { willReadFrequently: true });
+    contexteMiniature.drawImage(video, 0, 0, largeur, hauteur);
+    const pixelsSource = contexteMiniature.getImageData(0, 0, largeur, hauteur).data;
+    const pixelsGris = new Array(largeur * hauteur);
+    for (let index = 0; index < pixelsGris.length; index += 1) {
+        const indexCouleur = index * 4;
+        pixelsGris[index] = Math.round(
+            pixelsSource[indexCouleur] * 0.299
+            + pixelsSource[indexCouleur + 1] * 0.587
+            + pixelsSource[indexCouleur + 2] * 0.114
+        );
+    }
+    return { pixels: pixelsGris, largeur, hauteur };
+}
 async function capturerDescriptorEnregistrement(detection) {
     if (!enregistrementAutomatique || enregistrementTermine) return;
-    descripteursCaptures.push(Array.from(detection.descriptor));
+    if (!administrateurAutorise()) {
+        enregistrementAutomatique = false;
+        demanderConnexionAdmin();
+        return;
+    }
+
+    const box = detection.detection.box;
+    const largeurMinimale = video.videoWidth * 0.18;
+    if (box.width < largeurMinimale || detection.detection.score < CONFIANCE_DETECTION_MIN) {
+        dernierePositionDetectee = -1;
+        nombreImagesPositionStable = 0;
+        afficherResultat("Rapprochez-vous et regardez la caméra", "unknown");
+        return;
+    }
+
+    const positionDetectee = obtenirPositionDuVisage(detection);
+    if (positionDetectee !== positionCaptureActuelle) {
+        dernierePositionDetectee = -1;
+        nombreImagesPositionStable = 0;
+        const position = POSITIONS_CAPTURE[positionCaptureActuelle];
+        afficherResultat(`${positionCaptureActuelle + 1}/5 - ${position.commande}`, "unknown");
+        return;
+    }
+
+    if (dernierePositionDetectee === positionCaptureActuelle) {
+        nombreImagesPositionStable += 1;
+    } else {
+        dernierePositionDetectee = positionCaptureActuelle;
+        nombreImagesPositionStable = 1;
+    }
+    if (nombreImagesPositionStable < NOMBRE_IMAGES_POSITION_STABLE) {
+        afficherResultat(`Gardez cette position (${nombreImagesPositionStable}/${NOMBRE_IMAGES_POSITION_STABLE})`, "");
+        return;
+    }
+    const tempsAvantProchaineCapture = DELAI_MIN_ENTRE_CAPTURES - (Date.now() - derniereCaptureEnregistree);
+    if (tempsAvantProchaineCapture > 0) {
+        afficherResultat("Gardez cette position, capture en cours...", "");
+        return;
+    }
+
+    const descriptor = detection.descriptor;
+    const estTropProche = descripteursCaptures.some((capture) =>
+        faceapi.euclideanDistance(descriptor, capture) < ECART_NOUVEL_ECHANTILLON
+    );
+    if (estTropProche) {
+        afficherResultat("Bougez légèrement pour varier l’angle", "");
+        return;
+    }
+
+    if (!portraitNumerique) {
+        try {
+            portraitNumerique = capturerPortraitNumerique();
+        } catch (error) {
+            console.error(error);
+            afficherStatut("Impossible de convertir le portrait en pixels numériques", "error");
+            return;
+        }
+    }
+
+    descripteursCaptures.push(Array.from(descriptor));
+    derniereCaptureEnregistree = Date.now();
     const nombreCapture = descripteursCaptures.length;
-    afficherResultat(`Analyse : ${nombreCapture}/${NOMBRE_CAPTURES}`, "");
+    const capturesDansPosition = nombreCapture % NOMBRE_CAPTURES_PAR_POSITION;
+    if (capturesDansPosition === 0 && nombreCapture < NOMBRE_CAPTURES) {
+        positionCaptureActuelle += 1;
+        dernierePositionDetectee = -1;
+        nombreImagesPositionStable = 0;
+    }
+
+    const positionSuivante = POSITIONS_CAPTURE[positionCaptureActuelle];
+    afficherResultat(
+        `${positionCaptureActuelle + 1}/5 - ${positionSuivante.commande} (${nombreCapture}/${NOMBRE_CAPTURES})`,
+        ""
+    );
+    mettreAJourProgressionCapture();
     if (nombreCapture < NOMBRE_CAPTURES) return;
     enregistrementTermine = true;
     enregistrementAutomatique = false;
@@ -172,36 +520,296 @@ async function capturerDescriptorEnregistrement(detection) {
         descripteur.forEach((valeur, index) => { descripteurMoyen[index] += valeur / NOMBRE_CAPTURES; });
     });
     const nom = personName.value.trim();
+    let etapeEnregistrement = "initialisation";
     try {
         savePersonButton.disabled = true;
+        if (!administrateurAutorise()) throw new Error("admin/permission-required");
+        if (!portraitNumerique) throw new Error("portrait-missing");
         const personneRef = db.collection("personnes").doc();
+        etapeEnregistrement = "enregistrement du portrait numérique et du profil dans Firestore";
         await personneRef.set({
             nom: nom,
+            nomComplet: nom,
+            lieu: personLocation.value.trim(),
+            fonction: personFunction.value.trim(),
+            filiere: personField.value.trim(),
+            niveauEtude: personLevel.value.trim(),
             descripteur: descripteurMoyen,
+            descripteurs: descripteursCaptures.flat(),
+            nombreDescripteurs: descripteursCaptures.length,
+            portraitNumerique: portraitNumerique.pixels,
+            portraitLargeur: portraitNumerique.largeur,
+            portraitHauteur: portraitNumerique.hauteur,
             dateEnregistrement: firebase.firestore.FieldValue.serverTimestamp()
         });
         await chargerPersonnes();
+        etapeEnregistrement = "chargement des personnes enregistrées";
         afficherResultat(`Visage enregistré : ${nom}`, "known");
+        mettreAJourProgressionCapture();
         afficherStatut(`"${nom}" a été enregistré automatiquement`, "success");
     } catch (error) {
-        console.error(error);
+        console.error("Échec pendant " + etapeEnregistrement, { code: error.code, message: error.message });
         enregistrementTermine = false;
         afficherResultat("Échec de l’enregistrement", "unknown");
-        afficherStatut("Échec Firebase : " + error.code, "error");
+        if (error.code === "admin/permission-required") {
+            afficherStatut("Session administrateur expirée. Connectez-vous de nouveau.", "error");
+            demanderConnexionAdmin();
+        } else {
+            afficherStatut(`Échec pendant ${etapeEnregistrement} : ${error.code || error.message}`, "error");
+        }
     } finally {
         savePersonButton.disabled = false;
         personName.value = "";
+        if (enregistrementTermine) {
+            positionCaptureActuelle = 0;
+            descripteursCaptures = [];
+            fermerCamera();
+            reinitialiserInformationsPersonne();
+            mettreAJourProgressionCapture();
+        }
     }
 }
 function choisirCorrespondance(descripteur) {
-    let meilleur = null;
+    const candidats = [];
     personnes.forEach((personne) => {
-        const distance = faceapi.euclideanDistance(descripteur, personne.descripteur);
-        if (!meilleur || distance < meilleur.distance) meilleur = { personne, distance };
+        const meilleuresDistances = [];
+        personne.descripteurs.forEach((descripteurEnregistre) => {
+            const distance = faceapi.euclideanDistance(descripteur, descripteurEnregistre);
+            const indexInsertion = meilleuresDistances.findIndex((meilleureDistance) => distance < meilleureDistance);
+            if (indexInsertion === -1) {
+                if (meilleuresDistances.length < 5) meilleuresDistances.push(distance);
+            } else {
+                meilleuresDistances.splice(indexInsertion, 0, distance);
+                if (meilleuresDistances.length > 5) meilleuresDistances.pop();
+            }
+        });
+        if (meilleuresDistances.length === 0) return;
+        const distance = meilleuresDistances.reduce((total, valeur) => total + valeur, 0) / meilleuresDistances.length;
+        candidats.push({ personne, distance });
     });
-    if (!meilleur || meilleur.distance >= RECONNAISSANCE_MIN) return null;
-    const pourcentage = Math.round(Math.max(0, Math.min(100, (1 - meilleur.distance / RECONNAISSANCE_MIN) * 100)));
-    return { nom: meilleur.personne.nom, pourcentage };
+    candidats.sort((premier, second) => premier.distance - second.distance);
+
+    if (candidats.length === 0) return null;
+    const meilleur = candidats[0];
+    const second = candidats[1];
+    if (meilleur.distance >= RECONNAISSANCE_MIN) return null;
+    if (second && second.distance - meilleur.distance < 0.035) return null;
+
+    const similariteEstimee = Math.round(Math.max(0, Math.min(99, (1 - meilleur.distance / RECONNAISSANCE_MIN) * 99)));
+    return { personne: meilleur.personne, nom: meilleur.personne.nom, similariteEstimee };
+}
+function jouerAlerteCybersecurite() {
+    try {
+        contexteAudio = contexteAudio || new (window.AudioContext || window.webkitAudioContext)();
+        const now = contexteAudio.currentTime;
+        [0, 0.18, 0.36].forEach((debut) => {
+            const oscillateur = contexteAudio.createOscillator();
+            const gain = contexteAudio.createGain();
+            oscillateur.type = "sine";
+            oscillateur.frequency.setValueAtTime(980, now + debut);
+            gain.gain.setValueAtTime(0.0001, now + debut);
+            gain.gain.exponentialRampToValueAtTime(0.28, now + debut + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + debut + 0.12);
+            oscillateur.connect(gain);
+            gain.connect(contexteAudio.destination);
+            oscillateur.start(now + debut);
+            oscillateur.stop(now + debut + 0.13);
+        });
+    } catch (error) {
+        console.warn("Alerte sonore indisponible", error);
+    }
+}
+function afficherFichesIdentite(correspondances) {
+    if (fichesIdentiteMasquees) return;
+    correspondances.forEach((correspondance) => {
+        identitesVerrouillees.set(correspondance.personne.id, correspondance);
+    });
+    const personnesUniques = [...identitesVerrouillees.values()];
+    if (personnesUniques.length === 0) return;
+
+    const signature = personnesUniques
+        .map(({ personne }) => personne.id)
+        .sort()
+        .join("|");
+    const maintenant = Date.now();
+    if (identificationAnnoncee !== signature || maintenant - derniereAlerteIdentite > 5000) {
+        identificationAnnoncee = signature;
+        derniereAlerteIdentite = maintenant;
+        jouerAlerteCybersecurite();
+    }
+
+    if (identityProfiles.dataset.signature !== signature) {
+        identityProfiles.replaceChildren();
+        personnesUniques.forEach(({ personne, similariteEstimee }) => {
+            const fiche = document.createElement("article");
+            fiche.className = "identity-profile";
+
+            const cadrePhoto = document.createElement("div");
+            cadrePhoto.className = "identity-photo-frame";
+            const photo = document.createElement("canvas");
+            photo.className = "identity-photo";
+            const portraitValide = Array.isArray(personne.portraitNumerique)
+                && personne.portraitNumerique.length === personne.portraitLargeur * personne.portraitHauteur;
+            const portraitIndisponible = document.createElement("p");
+            portraitIndisponible.className = "identity-photo-placeholder";
+            portraitIndisponible.textContent = "Aucun portrait numérique enregistré";
+            portraitIndisponible.hidden = portraitValide;
+            photo.hidden = !portraitValide;
+            if (portraitValide) {
+                photo.width = personne.portraitLargeur;
+                photo.height = personne.portraitHauteur;
+                const contextePortrait = photo.getContext("2d");
+                const image = contextePortrait.createImageData(photo.width, photo.height);
+                personne.portraitNumerique.forEach((valeur, index) => {
+                    const gris = Math.max(0, Math.min(255, Number(valeur) || 0));
+                    const indexCouleur = index * 4;
+                    image.data[indexCouleur] = gris;
+                    image.data[indexCouleur + 1] = gris;
+                    image.data[indexCouleur + 2] = gris;
+                    image.data[indexCouleur + 3] = 255;
+                });
+                contextePortrait.putImageData(image, 0, 0);
+            }
+            cadrePhoto.append(photo, portraitIndisponible);
+
+            const contenu = document.createElement("div");
+            contenu.className = "identity-content";
+            const titreSection = document.createElement("p");
+            titreSection.className = "dialog-eyebrow";
+            titreSection.textContent = "Personne identifiée";
+            const nom = document.createElement("h2");
+            nom.textContent = personne.nom;
+            const details = document.createElement("dl");
+            details.className = "identity-details";
+            [
+                ["Lieu", personne.lieu],
+                ["Fonction", personne.fonction],
+                ["Filière", personne.filiere],
+                ["Niveau d’étude", personne.niveauEtude],
+                ["Similarité estimée", `${similariteEstimee}%`]
+            ].forEach(([libelle, valeur]) => {
+                const etiquette = document.createElement("dt");
+                etiquette.textContent = libelle;
+                const detail = document.createElement("dd");
+                detail.textContent = valeur || "Non renseigné";
+                details.append(etiquette, detail);
+            });
+
+            const description = [
+                personne.fonction,
+                personne.lieu && `à ${personne.lieu}`,
+                personne.filiere && `dans la filière ${personne.filiere}`,
+                personne.niveauEtude && `au niveau ${personne.niveauEtude}`
+            ].filter(Boolean).join(", ");
+            const resumeTitre = document.createElement("h3");
+            resumeTitre.className = "identity-section-title";
+            resumeTitre.textContent = "Présentation";
+            const resume = document.createElement("p");
+            resume.className = "identity-message";
+            resume.textContent = `Bonjour ${personne.nom}. Profil enregistré : ${description || "informations complémentaires non renseignées"}.`;
+
+            contenu.append(titreSection, nom, details, resumeTitre, resume);
+            fiche.append(cadrePhoto, contenu);
+            identityProfiles.appendChild(fiche);
+        });
+        identityProfiles.dataset.signature = signature;
+    }
+    identityCard.classList.remove("hidden");
+}
+function masquerFicheIdentite() {
+    fichesIdentiteMasquees = true;
+    identitesVerrouillees.clear();
+    identityProfiles.replaceChildren();
+    identityProfiles.dataset.signature = "";
+    identityCard.classList.add("hidden");
+    identificationAnnoncee = "";
+}
+function stabiliserIdentification(correspondance, detection, numeroImage) {
+    const boite = detection.detection.box;
+    const centreX = (boite.x + boite.width / 2) / canvas.width;
+    const centreY = (boite.y + boite.height / 2) / canvas.height;
+    const pisteProche = pistesIdentifications
+        .filter((piste) => numeroImage - piste.derniereImage <= 2)
+        .map((piste) => ({
+            piste,
+            distancePosition: Math.hypot(piste.centreX - centreX, piste.centreY - centreY),
+            distanceApparence: faceapi.euclideanDistance(detection.descriptor, piste.dernierDescripteur)
+        }))
+        .filter(({ piste, distancePosition, distanceApparence }) =>
+            piste.derniereImage !== numeroImage && distancePosition < 0.2 && distanceApparence < 0.58
+        )
+        .sort((premier, second) =>
+            premier.distanceApparence + premier.distancePosition * 0.5
+            - second.distanceApparence - second.distancePosition * 0.5
+        )[0];
+    const piste = pisteProche
+        ? pisteProche.piste
+        : { centreX, centreY, dernierDescripteur: Array.from(detection.descriptor), derniereImage: numeroImage, historique: [] };
+
+    if (!pisteProche) pistesIdentifications.push(piste);
+    piste.centreX = centreX;
+    piste.centreY = centreY;
+    piste.dernierDescripteur = Array.from(detection.descriptor);
+    piste.derniereImage = numeroImage;
+    piste.historique.push(correspondance ? correspondance.personne.id : null);
+    if (piste.historique.length > 5) piste.historique.shift();
+    pistesIdentifications = pistesIdentifications.filter((item) => numeroImage - item.derniereImage < 5);
+
+    const comptes = piste.historique.reduce((resultat, idPersonne) => {
+        if (idPersonne) resultat[idPersonne] = (resultat[idPersonne] || 0) + 1;
+        return resultat;
+    }, {});
+    const consensus = Object.entries(comptes).sort((a, b) => b[1] - a[1])[0];
+    if (!consensus || consensus[1] < 3 || !correspondance || consensus[0] !== correspondance.personne.id) return null;
+    return consensus[0];
+}
+function dessinerIdentification(detection, correspondanceStable, contexte) {
+    const box = detection.detection.box;
+    const texte = correspondanceStable
+        ? `Bonjour ${correspondanceStable.nom} - simil. ${correspondanceStable.similariteEstimee}%`
+        : "Vérification en cours";
+    const couleur = correspondanceStable ? "#36d399" : "#f6bd60";
+    contexte.strokeStyle = couleur;
+    contexte.lineWidth = 3;
+    contexte.strokeRect(box.x, box.y, box.width, box.height);
+    contexte.fillStyle = couleur;
+    contexte.font = "bold 18px Segoe UI";
+    const largeurTexte = contexte.measureText(texte).width;
+    contexte.fillRect(box.x, Math.max(0, box.y - 28), largeurTexte + 16, 28);
+    contexte.fillStyle = "#11151d";
+    contexte.fillText(texte, box.x + 8, Math.max(18, box.y - 8));
+}
+function mettreAJourIdentificationMultiple(detections, contexte) {
+    const numeroImage = ++numeroImageAnalyse;
+    const correspondancesStables = [];
+    const correspondances = detections.map((detection) => choisirCorrespondance(detection.descriptor));
+    const nombreParPersonne = correspondances.reduce((comptes, correspondance) => {
+        if (correspondance) {
+            const id = correspondance.personne.id;
+            comptes.set(id, (comptes.get(id) || 0) + 1);
+        }
+        return comptes;
+    }, new Map());
+
+    detections.forEach((detection, index) => {
+        const correspondanceCandidate = correspondances[index];
+        const correspondance = correspondanceCandidate
+            && nombreParPersonne.get(correspondanceCandidate.personne.id) === 1
+            ? correspondanceCandidate
+            : null;
+        const idStable = stabiliserIdentification(correspondance, detection, numeroImage);
+        const correspondanceStable = correspondance && idStable === correspondance.personne.id
+            ? correspondance
+            : null;
+        dessinerIdentification(detection, correspondanceStable, contexte);
+        if (correspondanceStable) correspondancesStables.push(correspondanceStable);
+    });
+    afficherFichesIdentite(correspondancesStables);
+    if (correspondancesStables.length > 0) {
+        afficherResultat(`${correspondancesStables.length} personne(s) identifiée(s)`, "known");
+    } else {
+        afficherResultat(detections.length === 1 ? "Vérification en cours" : "Visages en cours de vérification", "");
+    }
 }
 async function analyserImage() {
     if (!cameraPrete || analyseEnCours) return;
@@ -212,11 +820,21 @@ async function analyserImage() {
         const contexte = canvas.getContext("2d");
         contexte.clearRect(0, 0, canvas.width, canvas.height);
         if (detections.length === 0) {
-            if (modeActuel === "identifier") afficherResultat("Aucun visage", "");
-            if (modeActuel === "enregistrer" && enregistrementAutomatique) afficherResultat("Recherchez votre visage dans la caméra", "");
+            if (modeActuel === "identifier") {
+                pistesIdentifications = [];
+                fichesIdentiteMasquees = false;
+                afficherResultat("Aucun visage", "");
+            }
+            if (modeActuel === "enregistrer" && enregistrementAutomatique) {
+                dernierePositionDetectee = -1;
+                nombreImagesPositionStable = 0;
+                afficherResultat("Recherchez votre visage dans la caméra", "");
+            }
             return;
         }
         if (detections.length > 1 && modeActuel === "enregistrer") {
+            dernierePositionDetectee = -1;
+            nombreImagesPositionStable = 0;
             afficherResultat("Placez une seule personne devant la caméra", "unknown");
             return;
         }
@@ -225,28 +843,13 @@ async function analyserImage() {
             dessinerCadreEnregistrement(detections[0], contexte);
             return;
         }
-        detections.forEach((detection) => {
-            const box = detection.detection.box;
-            const correspondance = choisirCorrespondance(detection.descriptor);
-            let texte, couleur;
-            if (correspondance) { texte = `Bonjour ${correspondance.nom} - ${correspondance.pourcentage}%`; couleur = "#36d399"; }
-            else { texte = "Inconnu"; couleur = "#ff5d73"; }
-            contexte.strokeStyle = couleur;
-            contexte.lineWidth = 3;
-            contexte.strokeRect(box.x, box.y, box.width, box.height);
-            contexte.fillStyle = couleur;
-            contexte.font = "bold 18px Segoe UI";
-            const largeurTexte = contexte.measureText(texte).width;
-            contexte.fillRect(box.x, Math.max(0, box.y - 28), largeurTexte + 16, 28);
-            contexte.fillStyle = "#11151d";
-            contexte.fillText(texte, box.x + 8, Math.max(18, box.y - 8));
-        });
-        const correspondances = detections.map((detection) => choisirCorrespondance(detection.descriptor)).filter(Boolean);
-        if (correspondances.length === 1) afficherResultat(`Bonjour ${correspondances[0].nom} - ${correspondances[0].pourcentage}%`, "known");
-        else if (detections.length > 0) afficherResultat("Inconnu", "unknown");
+        mettreAJourIdentificationMultiple(detections, contexte);
     } catch (error) { console.error(error); } finally { analyseEnCours = false; }
 }
-function lancerAnalyseContinue() { setInterval(analyserImage, 500); }
+function lancerAnalyseContinue() {
+    if (intervalleAnalyse) return;
+    intervalleAnalyse = setInterval(analyserImage, 250);
+}
 function demanderConnexionAdmin() {
     actionDialog.classList.add("closed");
     loginDialog.classList.remove("closed");
@@ -256,18 +859,23 @@ function demanderConnexionAdmin() {
     adminEmail.focus();
 }
 function changerMode(mode) {
-    if (mode === "enregistrer" && !adminConnecte) { demanderConnexionAdmin(); return; }
+    if (mode === "enregistrer" && !administrateurAutorise()) { demanderConnexionAdmin(); return; }
     modeActuel = mode;
+    pistesIdentifications = [];
     actionDialog.classList.add("closed");
     modeSwitch.classList.remove("hidden");
     if (mode === "enregistrer") {
+        fermerCamera();
         registerModeButton.classList.add("active");
         identifyModeButton.classList.remove("active");
         registerControls.classList.remove("hidden");
         identifyControls.classList.add("hidden");
         afficherResultat("Entrez un nom pour démarrer", "");
         descripteursCaptures = [];
+        positionCaptureActuelle = 0;
         enregistrementTermine = false;
+        reinitialiserInformationsPersonne();
+        mettreAJourProgressionCapture();
         const contexte = canvas.getContext("2d");
         contexte.clearRect(0, 0, canvas.width, canvas.height);
     } else {
@@ -276,13 +884,75 @@ function changerMode(mode) {
         registerControls.classList.add("hidden");
         identifyControls.classList.remove("hidden");
         afficherResultat("Scan en cours", "");
+        ouvrirCamera();
     }
 }
 chooseRegister.addEventListener("click", () => changerMode("enregistrer"));
 chooseIdentify.addEventListener("click", () => changerMode("identifier"));
 registerModeButton.addEventListener("click", () => { if (adminConnecte) changerMode("enregistrer"); else demanderConnexionAdmin(); });
 identifyModeButton.addEventListener("click", () => changerMode("identifier"));
+frontCamera.addEventListener("click", () => changerCamera("user"));
+rearCamera.addEventListener("click", () => changerCamera("environment"));
 savePersonButton.addEventListener("click", relancerCaptureAutomatique);
+closeIdentityCard.addEventListener("click", masquerFicheIdentite);
+openPersonManager.addEventListener("click", ouvrirGestionPersonnes);
+closePersonManager.addEventListener("click", fermerGestionPersonnes);
+personSearch.addEventListener("input", () => afficherResultatsPersonnes(personSearch.value));
+editPersonForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!personneSelectionnee) return;
+    const nom = editPersonName.value.trim();
+    if (nom.length < 2) { afficherStatut("Entrez un nom valide", "error"); return; }
+    try {
+        await db.collection("personnes").doc(personneSelectionnee.id).update({
+            nom,
+            nomComplet: nom,
+            lieu: editPersonLocation.value.trim(),
+            fonction: editPersonFunction.value.trim(),
+            filiere: editPersonField.value.trim(),
+            niveauEtude: editPersonLevel.value.trim()
+        });
+        await chargerPersonnes();
+        afficherResultatsPersonnes(personSearch.value);
+        editPersonForm.classList.add("hidden");
+        personneSelectionnee = null;
+        afficherStatut("Informations de la personne modifiées", "success");
+    } catch (error) {
+        console.error(error);
+        afficherStatut("Impossible de modifier cette personne", "error");
+    }
+});
+deletePerson.addEventListener("click", async () => {
+    if (!personneSelectionnee) return;
+    if (!window.confirm(`Supprimer définitivement ${personneSelectionnee.nom} ?`)) return;
+    try {
+        await db.collection("personnes").doc(personneSelectionnee.id).delete();
+        await chargerPersonnes();
+        afficherResultatsPersonnes(personSearch.value);
+        editPersonForm.classList.add("hidden");
+        personneSelectionnee = null;
+        afficherStatut("Personne et portrait numérique supprimés", "success");
+    } catch (error) {
+        console.error(error);
+        afficherStatut("Impossible de supprimer cette personne", "error");
+    }
+});
+personInfoForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const champs = [personName, personLocation, personFunction, personField, personLevel];
+    const champManquant = champs.find((champ) => champ.value.trim().length < 2);
+    if (champManquant) {
+        afficherStatut("Remplissez complètement toutes les informations", "error");
+        champManquant.focus();
+        return;
+    }
+    formulairePersonneValide = true;
+    personInfoForm.classList.add("hidden");
+    photoRegistration.classList.remove("hidden");
+    afficherResultat("Caméra ouverte. Suivez les positions indiquées.", "known");
+    const cameraOuverte = await ouvrirCamera();
+    if (cameraOuverte) relancerCaptureAutomatique();
+});
 
 // --- CONNEXION CORRIGÉE ---
 adminLoginForm.addEventListener("submit", async (event) => {
@@ -292,10 +962,10 @@ adminLoginForm.addEventListener("submit", async (event) => {
     const password = adminPassword.value;
     if (email !== ADMIN_EMAIL) { loginError.textContent = "Utilisez l’adresse e-mail de l’administrateur."; return; }
     if (!password) { loginError.textContent = "Entrez votre mot de passe."; return; }
-    if (!auth) { loginError.textContent = "Firebase Auth n’est pas initialisé. Vérifiez index.html"; return; }
+    if (!auth) { loginError.textContent = "Firebase Auth n’est pas disponible. Vérifiez le message en haut de page et votre connexion."; return; }
     try {
         await auth.signInWithEmailAndPassword(email, password);
-        adminConnecte = true;
+        adminConnecte = estCompteAdministrateur(auth.currentUser);
         loginDialog.classList.add("closed");
         changerMode("enregistrer");
     } catch (error) {
@@ -322,20 +992,37 @@ backToMain.addEventListener("click", async () => {
     descripteursCaptures = [];
     enregistrementAutomatique = false;
     enregistrementTermine = false;
+    positionCaptureActuelle = 0;
     modeActuel = "aucun";
-    personName.value = "";
+    fermerCamera();
+    reinitialiserInformationsPersonne();
+    positionCaptureActuelle = 0;
+    descripteursCaptures = [];
+    mettreAJourProgressionCapture();
     registerControls.classList.add("hidden");
     identifyControls.classList.add("hidden");
     modeSwitch.classList.add("hidden");
+    cameraSwitch.classList.add("hidden");
     actionDialog.classList.remove("closed");
     afficherResultat("En attente", "");
     const contexte = canvas.getContext("2d");
     contexte.clearRect(0, 0, canvas.width, canvas.height);
     if (auth && auth.currentUser) { await auth.signOut(); adminConnecte = false; }
 });
-personName.addEventListener("input", () => { if (modeActuel === "enregistrer" && personName.value.trim().length >= 2) relancerCaptureAutomatique(); });
-personName.addEventListener("keydown", (event) => { if (event.key === "Enter") relancerCaptureAutomatique(); });
+mettreAJourBoutonsCamera();
 window.addEventListener("DOMContentLoaded", async () => {
-    try { await chargerModeles(); await initialiserFirebase(); await demarrerCamera(); }
-    catch (error) { console.error(error); afficherStatut("Impossible de charger les modèles Face API", "error"); }
+    await initialiserFirebase();
+    try {
+        await chargerModeles();
+        modelesPrets = true;
+    } catch (error) {
+        console.error(error);
+        afficherStatut("Impossible de charger les modèles Face API. Vérifiez votre connexion.", "error");
+        return;
+    }
+    if (modeActuel === "identifier") {
+        await ouvrirCamera();
+    } else if (modeActuel === "enregistrer" && formulairePersonneValide) {
+        if (await ouvrirCamera()) relancerCaptureAutomatique();
+    }
 });

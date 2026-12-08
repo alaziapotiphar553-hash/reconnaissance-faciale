@@ -228,6 +228,23 @@ button:disabled {
     background: var(--primary);
 }
 
+.camera-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.camera-button {
+    border: 1px solid var(--border);
+    background: var(--panel-light);
+    color: var(--text);
+}
+
+.camera-button.active {
+    border-color: var(--primary);
+    background: var(--primary);
+}
+
 .controls {
     padding: 16px;
 }
@@ -263,6 +280,79 @@ input:focus {
     margin: 2px 0 0;
     color: var(--muted);
     line-height: 1.45;
+}
+
+.capture-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: capture-step;
+}
+
+.capture-steps li {
+    min-height: 70px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 8px 8px 38px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.35;
+    counter-increment: capture-step;
+    position: relative;
+}
+
+.capture-steps li::before {
+    content: counter(capture-step);
+    position: absolute;
+    left: 8px;
+    top: 10px;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--panel-light);
+    color: var(--text);
+    font-weight: 800;
+}
+
+.capture-progress {
+    display: grid;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.capture-progress-track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--panel-light);
+}
+
+.person-info-form {
+    display: grid;
+    gap: 10px;
+}
+
+.photo-registration {
+    display: grid;
+    gap: 10px;
+}
+
+.photo-registration.hidden {
+    display: none;
+}
+
+.capture-progress-track div {
+    width: 0;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--success);
+    transition: width 180ms ease;
 }
 
 .login-dialog {
@@ -302,6 +392,202 @@ input:focus {
 .primary-button:hover:not(:disabled),
 .mode-button:hover:not(.active) {
     background: var(--primary-hover);
+}
+
+.identity-card {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    display: block;
+    overflow-y: auto;
+    padding: 64px 24px 32px;
+    background: rgba(17, 21, 29, 0.98);
+}
+
+.identity-card.hidden {
+    display: none;
+}
+
+.identity-profiles {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+    width: min(1080px, 100%);
+    margin: 0 auto;
+}
+
+.identity-profile {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+    gap: 32px;
+    min-width: 0;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.identity-profile:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.identity-photo-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-light);
+}
+
+.identity-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--panel-light);
+}
+
+.identity-photo-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 5px;
+    color: var(--muted);
+    font-size: 0.72rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.identity-photo-placeholder[hidden] {
+    display: none;
+}
+
+.identity-content {
+    min-width: 0;
+}
+
+.identity-content h2 {
+    margin: 4px 0 18px;
+    padding-right: 40px;
+    font-size: 2rem;
+    overflow-wrap: anywhere;
+}
+
+.identity-section-title {
+    margin: 24px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.identity-details {
+    display: grid;
+    grid-template-columns: minmax(130px, 0.65fr) minmax(0, 1.35fr);
+    column-gap: 20px;
+    row-gap: 12px;
+    margin: 18px 0 0;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.identity-details dt {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.identity-details dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.identity-message {
+    margin: 10px 0 0;
+    color: var(--text);
+    font-size: 1.05rem;
+    line-height: 1.7;
+}
+
+.identity-close {
+    position: fixed;
+    right: 20px;
+    top: 16px;
+    z-index: 2;
+    min-height: 44px;
+    width: 44px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 1.2rem;
+}
+
+.admin-manager-button {
+    margin-top: 4px;
+}
+
+.person-manager {
+    gap: 12px;
+}
+
+.manager-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.manager-header h2,
+.person-manager h3 {
+    margin: 0;
+}
+
+.manager-header .secondary-button {
+    width: auto;
+    min-width: 100px;
+}
+
+.person-search-results {
+    display: grid;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.person-result {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    min-height: 72px;
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    background: var(--panel-light);
+    color: var(--text);
+    text-align: left;
+}
+
+.person-result:hover {
+    border-color: var(--primary);
+}
+
+.person-result span,
+.person-empty {
+    color: var(--muted);
+}
+
+.danger-button {
+    width: 100%;
+    border: 1px solid var(--danger);
+    background: transparent;
+    color: var(--danger);
+    font-weight: 800;
 }
 
 footer {
@@ -351,9 +637,45 @@ footer p {
         padding: 12px;
     }
 
+    .capture-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     button,
     input {
         min-height: 44px;
+    }
+
+    .identity-card {
+        padding: 68px 16px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .identity-profile {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+        padding: 12px 0;
+    }
+
+    .identity-photo-frame {
+        width: min(100%, 520px);
+        max-height: 38dvh;
+        margin: 0 auto;
+    }
+
+    .identity-content h2 {
+        padding-right: 36px;
+        font-size: 1.65rem;
+    }
+
+    .identity-details {
+        grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
+        column-gap: 12px;
+        font-size: 0.95rem;
+    }
+
+    .identity-close {
+        top: 10px;
+        right: 10px;
     }
 
     .camera-result {
