@@ -67,6 +67,11 @@
         </section>
 
         <section class="camera-panel">
+            <div id="cameraSwitch" class="camera-switch hidden" role="group" aria-label="Caméra utilisée">
+                <button id="frontCamera" class="camera-button active" type="button">Caméra avant</button>
+                <button id="rearCamera" class="camera-button" type="button">Caméra arrière</button>
+            </div>
+
             <div class="video-wrap hidden">
                 <video id="video" autoplay muted playsinline></video>
                 <canvas id="overlay"></canvas>
@@ -85,11 +90,6 @@
             </div>
 
             <div class="controls">
-                <div id="cameraSwitch" class="camera-switch hidden" role="group" aria-label="Caméra utilisée">
-                    <button id="frontCamera" class="camera-button active" type="button">Caméra avant</button>
-                    <button id="rearCamera" class="camera-button" type="button">Caméra arrière</button>
-                </div>
-
                 <div id="registerControls" class="control-block hidden">
                     <form id="personInfoForm" class="person-info-form">
                         <label for="personName">Nom et prénom</label>

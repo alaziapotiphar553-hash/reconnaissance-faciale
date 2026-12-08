@@ -232,6 +232,7 @@ button:disabled {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
+    padding: 12px 16px;
 }
 
 .camera-button {
@@ -631,6 +632,16 @@ footer p {
     .mode-switch {
         gap: 6px;
         padding: 8px;
+    }
+
+    .camera-switch {
+        gap: 6px;
+        padding: 8px 12px;
+    }
+
+    .camera-button {
+        padding: 8px;
+        font-size: 0.9rem;
     }
 
     .controls {

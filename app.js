@@ -302,7 +302,17 @@ async function demarrerCamera(facingMode = "user") {
         return true;
     } catch (error) {
         console.error(error);
-        afficherStatut("Impossible d’utiliser cette caméra. Essayez une autre caméra.", "error");
+        if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+            afficherStatut("Autorisez l’accès à la caméra dans les réglages du navigateur, puis réessayez.", "error");
+        } else if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
+            afficherStatut("Aucune caméra n’a été détectée sur cet appareil.", "error");
+        } else if (error.name === "NotReadableError" || error.name === "TrackStartError") {
+            afficherStatut("La caméra est utilisée par une autre application. Fermez-la puis réessayez.", "error");
+        } else if (error.name === "SecurityError" || !window.isSecureContext) {
+            afficherStatut("La caméra nécessite une adresse HTTPS et l’autorisation du navigateur.", "error");
+        } else {
+            afficherStatut(`Impossible d’ouvrir la caméra : ${error.message || error.name}`, "error");
+        }
         return false;
     } finally {
         changementCameraEnCours = false;
@@ -321,10 +331,6 @@ async function changerCamera(facingMode) {
 async function ouvrirCamera() {
     video.closest(".video-wrap").classList.remove("hidden");
     cameraSwitch.classList.remove("hidden");
-    if (!modelesPrets) {
-        afficherStatut("Chargement des modèles de reconnaissance...", "loading");
-        return false;
-    }
     return cameraPrete || demarrerCamera(cameraActuelle);
 }
 function fermerCamera() {
@@ -812,7 +818,7 @@ function mettreAJourIdentificationMultiple(detections, contexte) {
     }
 }
 async function analyserImage() {
-    if (!cameraPrete || analyseEnCours) return;
+    if (!cameraPrete || !modelesPrets || analyseEnCours) return;
     analyseEnCours = true;
     try {
         ajusterCanvas();
