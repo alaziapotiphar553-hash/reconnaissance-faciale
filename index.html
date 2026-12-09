@@ -5,16 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reconnaissance faciale</title>
     <link rel="stylesheet" href="style.css">
-
-    <!-- Face API : détection et reconnaissance des visages -->
     <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-
-    <!-- Firebase compatibilité avec JavaScript natif (sans Node.js) -->
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-
-    <!-- Notre application -->
     <script defer src="app.js"></script>
 </head>
 <body>
@@ -26,10 +20,10 @@
 
         <section id="actionDialog" class="action-dialog" aria-labelledby="actionTitle">
             <div class="action-dialog-content">
-                <p class="dialog-eyebrow">Que souhaitez-vous faire ?</p>
-                <h2 id="actionTitle">Choisissez une action</h2>
-                <div class="action-grid">
-                    <button id="chooseRegister" class="action-card" type="button" style="display:none">
+                <p class="dialog-eyebrow">vous pouvez scanner une personne maintenant</p>
+                <h2 id="actionTitle">Bienvenue dans scanner pro</h2>
+                <div class="action-grid single" id="actionGrid">
+                    <button id="chooseRegister" class="action-card hidden" type="button">
                         <span class="action-icon" aria-hidden="true">+</span>
                         <strong>Enregistrer une personne</strong>
                         <span>Ajouter une nouvelle personne à la liste.</span>
@@ -50,18 +44,11 @@
                 <form id="adminLoginForm" class="login-form">
                     <label for="adminEmail">Adresse e-mail</label>
                     <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@gmail.com" required>
-
                     <label for="adminPassword">Mot de passe</label>
                     <input id="adminPassword" type="password" autocomplete="current-password" required>
-
                     <p id="loginError" class="login-error" aria-live="polite"></p>
-
-                    <button id="loginButton" class="primary-button" type="submit">
-                        Se connecter
-                    </button>
-                    <button id="cancelLogin" class="secondary-button" type="button">
-                        Retour
-                    </button>
+                    <button id="loginButton" class="primary-button" type="submit">Se connecter</button>
+                    <button id="cancelLogin" class="secondary-button" type="button">Retour</button>
                 </form>
             </div>
         </section>
@@ -71,72 +58,45 @@
                 <button id="frontCamera" class="camera-button active" type="button">Caméra avant</button>
                 <button id="rearCamera" class="camera-button" type="button">Caméra arrière</button>
             </div>
-
             <div class="video-wrap hidden">
                 <video id="video" autoplay muted playsinline></video>
                 <canvas id="overlay"></canvas>
-                <div class="scan-badge" aria-hidden="true">
-                    <span class="scan-badge-dot"></span>
-                    <span>ANALYSE EN COURS</span>
-                </div>
-                <div id="cameraResult" class="camera-result" aria-live="polite">
-                    En attente
-                </div>
+                <div class="scan-badge" aria-hidden="true"><span class="scan-badge-dot"></span><span>ANALYSE EN COURS</span></div>
+                <div id="cameraResult" class="camera-result" aria-live="polite">En attente</div>
             </div>
-
             <div id="modeSwitch" class="mode-switch hidden" role="group" aria-label="Mode de fonctionnement">
-                <button id="registerMode" class="mode-button active" type="button">
-                    Enregistrer
-                </button>
-                <button id="identifyMode" class="mode-button" type="button">
-                    Identifier
-                </button>
+                <button id="registerMode" class="mode-button active" type="button">Enregistrer</button>
+                <button id="identifyMode" class="mode-button" type="button">Identifier</button>
             </div>
-
             <div class="controls">
                 <div id="registerControls" class="control-block hidden">
                     <form id="personInfoForm" class="person-info-form">
                         <label for="personName">Nom et prénom</label>
                         <input id="personName" type="text" maxlength="80" placeholder="Exemple : Alice Dupont" required>
-
                         <label for="personLocation">Lieu</label>
                         <input id="personLocation" type="text" maxlength="80" placeholder="Ville, établissement ou adresse" required>
-
                         <label for="personFunction">Fonction</label>
                         <input id="personFunction" type="text" maxlength="80" placeholder="Exemple : Étudiant, enseignant" required>
-
                         <label for="personField">Filière</label>
                         <input id="personField" type="text" maxlength="80" placeholder="Exemple : Informatique" required>
-
                         <label for="personLevel">Niveau d’étude</label>
                         <input id="personLevel" type="text" maxlength="80" placeholder="Exemple : Licence 3" required>
-
                         <button id="continueToPhoto" class="primary-button" type="submit">Capturer l’image</button>
                     </form>
-
                     <div id="photoRegistration" class="photo-registration hidden">
-                    <p class="auto-help">Placez un seul visage, bien éclairé et net, face à la caméra.</p>
-                    <div class="capture-progress" aria-label="Progression de l’enregistrement">
-                        <span id="captureProgressText">Recherche d’un visage net</span>
-                        <div class="capture-progress-track" role="progressbar" aria-label="Progression de la capture et de l’enregistrement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Recherche d’un visage net">
-                            <div id="captureProgressBar"></div>
+                        <p class="auto-help">Placez un seul visage, bien éclairé et net, face à la caméra.</p>
+                        <div class="capture-progress" aria-label="Progression de l’enregistrement">
+                            <span id="captureProgressText">Recherche d’un visage net</span>
+                            <div class="capture-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Recherche d’un visage net">
+                                <div id="captureProgressBar"></div>
+                            </div>
                         </div>
+                        <button id="savePerson" class="primary-button" type="button" disabled>Recherche d’une image nette...</button>
+                        <button id="retakePhoto" class="secondary-button hidden" type="button">Reprendre l’image</button>
+                        <button id="backToMain" class="secondary-button" type="button">Retour à la page principale</button>
                     </div>
-                    <button id="savePerson" class="primary-button" type="button" disabled>
-                        Recherche d’une image nette...
-                    </button>
-                    <button id="retakePhoto" class="secondary-button hidden" type="button">
-                        Reprendre l’image
-                    </button>
-                    <button id="backToMain" class="secondary-button" type="button">
-                        Retour à la page principale
-                    </button>
-                    </div>
-                    <button id="openPersonManager" class="secondary-button admin-manager-button" type="button">
-                        Rechercher, modifier ou supprimer une personne
-                    </button>
+                    <button id="openPersonManager" class="secondary-button admin-manager-button" type="button">Rechercher, modifier ou supprimer une personne</button>
                 </div>
-
                 <div id="personManager" class="control-block person-manager hidden">
                     <div class="manager-header">
                         <h2>Gestion des personnes</h2>
@@ -145,7 +105,6 @@
                     <label for="personSearch">Rechercher</label>
                     <input id="personSearch" type="search" placeholder="Nom, lieu, fonction, filière ou niveau">
                     <div id="personSearchResults" class="person-search-results" aria-live="polite"></div>
-
                     <form id="editPersonForm" class="person-info-form hidden">
                         <h3>Modifier la personne</h3>
                         <label for="editPersonName">Nom et prénom</label>
@@ -162,7 +121,6 @@
                         <button id="deletePerson" class="danger-button" type="button">Supprimer définitivement</button>
                     </form>
                 </div>
-
                 <div id="identifyControls" class="control-block hidden">
                     <p>Choisissez la caméra utilisée pour l’identification.</p>
                 </div>
@@ -176,24 +134,11 @@
 
         <footer>
             <p>Données enregistrées dans Firebase Firestore</p>
-            <div id="adminModeBanner" class="admin-mode-banner">Mode Admin activé</div>
+            <div id="adminModeBanner" class="admin-mode-banner" style="display:none">Mode Admin activé ✅</div>
             <div class="admin-mode-controls">
-                <button id="adminModeBtn" class="admin-mode-button" type="button" title="Activer le mode Admin">🔒 <span>Mode Admin</span></button>
+                <button id="adminModeBtn" class="admin-mode-button" type="button" title="Admin">🔒</button>
             </div>
         </footer>
-
-        <!-- Modale PIN Admin -->
-        <div id="adminPinModal" class="admin-pin-modal" role="dialog" aria-modal="true" aria-labelledby="adminPinTitle">
-            <div class="admin-pin-dialog">
-                <h3 id="adminPinTitle">Entrer le code PIN Admin</h3>
-                <input id="adminPinInput" type="password" maxlength="8" autocomplete="off" aria-label="Code PIN Admin">
-                <div id="adminPinError" class="admin-pin-error" aria-live="polite"></div>
-                <div class="admin-pin-actions">
-                    <button id="adminPinCancel" class="secondary-button" type="button">Annuler</button>
-                    <button id="adminPinSubmit" class="primary-button" type="button">Valider</button>
-                </div>
-            </div>
-        </div>
     </main>
 </body>
 </html>
