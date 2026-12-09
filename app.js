@@ -140,7 +140,33 @@ async function demarrerCamera(facingMode = "user") {
     changementCameraEnCours = false;
   }
 }
-async function changerCamera(facingMode) { if (facingMode === cameraActuelle && cameraPrete) { mettreAJourBoutonsCamera(); return; } afficherStatut("Changement de caméra...", "loading"); const ok = await demarrerCamera(facingMode); mettreAJourBoutonsCamera(); if (ok) afficherStatut(firebasePret ? "Caméra prête" : "Caméra prête, base indisponible", firebasePret ? "success" : "warning"); }
+async function changerCamera(facingMode) {
+  if (changementCameraEnCours) return;
+  if (facingMode === cameraActuelle && cameraPrete) {
+    mettreAJourBoutonsCamera();
+    return;
+  }
+  const cameraInitiale = cameraActuelle;
+  afficherStatut("Changement de caméra...", "loading");
+  if (animationAnalyse !== null) {
+    cancelAnimationFrame(animationAnalyse);
+    animationAnalyse = null;
+  }
+  if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
+  cameraStream = null;
+  cameraPrete = false;
+  video.pause();
+  video.srcObject = null;
+  const ok = await demarrerCamera(facingMode);
+  if (ok) {
+    mettreAJourBoutonsCamera();
+    afficherStatut(firebasePret ? "Caméra prête" : "Caméra prête, base indisponible", firebasePret ? "success" : "warning");
+    return;
+  }
+  const restauree = await demarrerCamera(cameraInitiale);
+  mettreAJourBoutonsCamera();
+  afficherStatut(restauree ? "Caméra demandée indisponible. Caméra précédente restaurée." : "Impossible de démarrer la caméra. Vérifiez les permissions et la disponibilité de l’appareil.", restauree ? "warning" : "error");
+}
 async function ouvrirCamera() { const wrap = video.closest(".video-wrap"); wrap.classList.remove("hidden"); cameraSwitch.classList.remove("hidden"); if (cameraPrete) { wrap.classList.add("scanning"); lancerAnalyseContinue(); return true; } const ok = await demarrerCamera(cameraActuelle); wrap.classList.toggle("scanning", ok); return ok; }
 function fermerCamera() { const wrap = video.closest(".video-wrap"); wrap.classList.add("hidden"); wrap.classList.remove("scanning"); cameraSwitch.classList.add("hidden"); if (animationAnalyse !== null) { cancelAnimationFrame(animationAnalyse); animationAnalyse = null; } if (cameraStream) { cameraStream.getTracks().forEach((t) => t.stop()); cameraStream = null; } video.srcObject = null; cameraPrete = false; }
 function mettreAJourBoutonsCamera() { if (!frontCamera || !rearCamera) return; frontCamera.classList.toggle("active", cameraActuelle === "user"); rearCamera.classList.toggle("active", cameraActuelle === "environment"); }
