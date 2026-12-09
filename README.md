@@ -62,7 +62,7 @@ La caméra nécessite HTTPS. GitHub Pages fournit automatiquement HTTPS.
 Le formulaire admin se connecte à Firebase Authentication. Créez le compte dans la console (étape 5 ci-dessus) :
 
 - E-mail : `admin@gmail.com`
-- Mot de passe : `admin123`
+- Mot de passe : celui défini lors de la création du compte Firebase.
 
 Le mot de passe n’est pas inscrit dans le code. Les règles Firebase vérifient l’utilisateur authentifié côté serveur.
 

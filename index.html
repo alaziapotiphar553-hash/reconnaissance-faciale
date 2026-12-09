@@ -15,7 +15,7 @@
     <main class="app">
         <header>
             <h1>Reconnaissance faciale</h1>
-            <p id="status" class="status loading">Chargement des modèles...</p>
+            <p id="status" class="status loading" role="status" aria-live="polite" aria-atomic="true">Chargement des modèles...</p>
         </header>
 
         <section id="actionDialog" class="action-dialog" aria-labelledby="actionTitle">
@@ -62,7 +62,7 @@
                 <video id="video" autoplay muted playsinline></video>
                 <canvas id="overlay"></canvas>
                 <div class="scan-badge" aria-hidden="true"><span class="scan-badge-dot"></span><span>ANALYSE EN COURS</span></div>
-                <div id="cameraResult" class="camera-result" aria-live="polite">En attente</div>
+                <div id="cameraResult" class="camera-result" role="status" aria-live="polite" aria-atomic="true">En attente</div>
             </div>
             <div id="modeSwitch" class="mode-switch hidden" role="group" aria-label="Mode de fonctionnement">
                 <button id="registerMode" class="mode-button active" type="button">Enregistrer</button>
