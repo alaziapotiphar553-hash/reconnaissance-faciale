@@ -1,4 +1,28 @@
 "use strict";
+async function obtenirFluxCamera(facingMode) {
+  let derniereErreur = null;
+  for (const contrainteSens of [{ exact: facingMode }, { ideal: facingMode }]) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: contrainteSens, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      const piste = stream.getVideoTracks()[0];
+      const sensDetecte = piste && piste.getSettings ? piste.getSettings().facingMode : "";
+      if (sensDetecte && sensDetecte !== facingMode) {
+        stream.getTracks().forEach((track) => track.stop());
+        derniereErreur = new Error("Le navigateur a sélectionné une autre caméra.");
+        derniereErreur.name = "OverconstrainedError";
+        continue;
+      }
+      return stream;
+    } catch (error) {
+      derniereErreur = error;
+      if (error.name !== "OverconstrainedError" && error.name !== "ConstraintNotSatisfiedError") throw error;
+    }
+  }
+  throw derniereErreur || new Error("Caméra demandée indisponible.");
+}
 const firebaseConfig = {
   apiKey: "AIzaSyCRbG_EE19gu-dDk_qRzw8-mly1W7k3mck",
   authDomain: "face-278b9.firebaseapp.com",
@@ -14,6 +38,7 @@ const CONFIANCE_DETECTION_MIN = 0.6;
 const INTERVALLE_ANALYSE_MS = 100;
 const NOMBRE_ANALYSES_CAPTURE_STABLE = 3;
 const ADMIN_EMAIL = "admin@gmail.com";
+let derniereErreurCamera = null;
 let firebasePret = false;
 let db = null, auth = null, personnes = [], modeActuel = "aucun", cameraPrete = false, modelesPrets = false, analyseEnCours = false, descripteursCaptures = [], enregistrementAutomatique = false, pistesIdentifications = [], numeroImageAnalyse = 0, derniereAnalyse = 0, cameraActuelle = "user", cameraStream = null, changementCameraEnCours = false, animationAnalyse = null, portraitNumerique = null, identificationAnnoncee = "", derniereAlerteIdentite = 0, identitesVerrouillees = new Map(), fichesIdentiteMasquees = false, contexteAudio = null, formulairePersonneValide = false, personneSelectionnee = null, imageCaptureePrete = false, nombreAnalysesCaptureStables = 0, sauvegardeEnCours = false, sauvegardeEnEchec = false, sauvegardeTerminee = false, progressionSauvegarde = 0, messageProgressionSauvegarde = "", progressionSauvegardeTimer = null, adminModeActive = false, adminConnecte = false;
 const video = document.getElementById("video");
@@ -97,7 +122,7 @@ async function demarrerCamera(facingMode = "user") {
   const cameraPreteAvant = cameraPrete;
   let nouveauStream = null;
   try {
-    nouveauStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facingMode }, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 } }, audio: false });
+    nouveauStream = await obtenirFluxCamera(facingMode);
     const attenteMetadonnees = new Promise((resolve, reject) => {
       const chargerMetadonnees = () => {
         video.removeEventListener("error", erreurVideo);
@@ -113,6 +138,7 @@ async function demarrerCamera(facingMode = "user") {
     video.srcObject = nouveauStream;
     await attenteMetadonnees;
     await video.play();
+    derniereErreurCamera = null;
     cameraStream = nouveauStream;
     cameraActuelle = facingMode;
     cameraPrete = true;
@@ -123,6 +149,7 @@ async function demarrerCamera(facingMode = "user") {
     return true;
   } catch (error) {
     console.error(error);
+    derniereErreurCamera = error;
     if (nouveauStream) {
       nouveauStream.getTracks().forEach((track) => track.stop());
       if (video.srcObject === nouveauStream) video.srcObject = ancienneSource;
@@ -132,6 +159,7 @@ async function demarrerCamera(facingMode = "user") {
     if (ancienneSource && cameraPreteAvant) video.play().catch(() => {});
     if (error.name === "NotAllowedError") afficherStatut("Autorisez l’accès à la caméra", "error");
     else if (error.name === "NotFoundError") afficherStatut("Aucune caméra détectée", "error");
+    else if (error.name === "OverconstrainedError" && facingMode === "environment") afficherStatut("Caméra arrière indisponible sur cet appareil.", "error");
     else if (error.name === "NotReadableError" || error.name === "AbortError") afficherStatut("Caméra occupée. Fermez les autres onglets ou applications qui l’utilisent, puis réessayez.", "error");
     else if (!window.isSecureContext) afficherStatut("Caméra nécessite HTTPS", "error");
     else afficherStatut(`Impossible d’ouvrir la caméra : ${error.message || error.name}`, "error");
@@ -157,7 +185,14 @@ async function changerCamera(facingMode) {
   cameraPrete = false;
   video.pause();
   video.srcObject = null;
-  const ok = await demarrerCamera(facingMode);
+  video.load();
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  let ok = await demarrerCamera(facingMode);
+  if (!ok && (derniereErreurCamera?.name === "NotReadableError" || derniereErreurCamera?.name === "AbortError")) {
+    afficherStatut("Libération de la caméra en cours, nouvelle tentative...", "loading");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    ok = await demarrerCamera(facingMode);
+  }
   if (ok) {
     mettreAJourBoutonsCamera();
     afficherStatut(firebasePret ? "Caméra prête" : "Caméra prête, base indisponible", firebasePret ? "success" : "warning");
